@@ -4162,6 +4162,61 @@ v4 — LoRA/PEFT на **489 чистых записях DeepSeek**, экспор
 
 ### Что дальше
 
-- Итерация 68 — API Reliability: KI-066/067/068 + T-137 + KI-069/070.
+- Итерация 68 — API Reliability: KI-066/067/068 + T-137 + KI-069/070. ✅ выполнена
 - Итерация 69 — Frontend Resilience & A11y: KI-071/072/073.
 - Затем T-135/T-136, T-140, T-141, T-123.
+
+---
+
+## Итерация 68 — API Reliability (KI-066…KI-070, T-137)
+
+**Дата:** 2026-11-29
+**Статус:** ✅ завершена — пробы, контракт ошибок, идемпотентность,
+бюджет анализа, JSON-логи и coverage gate; отчёт по RULES §2.18.
+**Ветка:** `iter/68-api-reliability` (от `main` @ `ade75c1`).
+**Коммиты:** `12eb61b` (решение по T-104b), `938d08b` (код/тесты),
+`dbc5b97` (200-ply benchmark), docs-коммит.
+**Отчёты:** `reports/v1.5.0/ITERATION-68.md`,
+`reports/iteration-68/STEP-00_OWNER_DECISION.md`,
+`reports/iteration-68/STEP-01_IMPLEMENTATION.md`,
+`reports/iteration-68/STEP-02_QA_DOCS.md`.
+
+### Что сделано
+
+- [x] **KI-066:** `/v1/live` (200) и `/v1/ready` (200/503, компоненты db/redis/
+  stockfish); prod healthcheck переключён на `/ready`; `/v1/health` сохранён.
+- [x] **KI-067:** 422 и HTTPException/404/405 → `{"detail","code"}`, эхо
+  `X-Request-Id`, `/v1/ingest` на доменных ошибках, SPA-404 — JSON.
+- [x] **KI-068:** `IdempotencyMiddleware` — Redis `SET NX EX`, TTL 24 ч,
+  subject из JWT/IP + SHA256 ключа, replay до TokenBudget, `Idempotent-Replayed`.
+- [x] **T-137 / KI-017:** `deadline_ms` в Settings и запросе, планировщик
+  `app/engine/budget.py`, поля ответа, метрики `engine.analyze.*`; бенчмарк
+  200 полуходов — 7.3 с при бюджете 30 с.
+- [x] **KI-069:** `app/logging_config.py` — JSON-логи structlog с уровнем из
+  Settings и trace-контекстом.
+- [x] **KI-070:** coverage gate ≥80% в CI + артефакт `coverage.xml` (факт 90%).
+- [x] **Решение Владельца по T-104b:** добучение v4-7B, затем пересмотр
+  порога 7/10 (зафиксировано в TODO/KI-060).
+
+### Что не сделано и почему
+
+- KI-063/064/065 (SafeHttpClient, XFF, prod-секреты) и KI-071…KI-074
+  (Zod, a11y, timeouts, docs drift) — итерация 69 и далее.
+- RFC 9457 `problem+json` не внедрён: смена Content-Type сломала бы клиентов;
+  единый формат `{"detail","code"}` сохранён.
+- Порог покрытия для `web/src` (≥60%) остаётся в KI-074.
+
+### Метрики
+
+- **Backend-тесты:** 1511 passed, 17 skipped, 1 xfailed, 7 warnings (115.57 с).
+- **ruff/mypy:** 0 ошибок (97 исходных файлов); **alembic:** миграций нет.
+- **Покрытие `app/`:** 90% (7809 строк, 743 непокрытых).
+- **Бенчмарк T-137:** 200 полуходов, `deadline_ms=30000` → 7.3 с,
+  `budget_exceeded=false`.
+
+### Что дальше
+
+- Итерация 69 — Frontend Resilience & A11y: KI-071/072/073.
+- Затем T-135/T-136 (AI fact-checking), T-140 (real-backend E2E), T-141, T-123.
+- Параллельно (по решению Владельца) — добучение v4-7B и повторный eval
+  на 30–50 партиях; порог 7/10 пересматривается только после eval.

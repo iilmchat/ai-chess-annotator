@@ -8,6 +8,13 @@
 
 ### Added
 
+- **Надёжность API и budgets (итерация 68, KI-066…KI-070, T-137):** `/v1/live`
+  и `/v1/ready` (503 при неготовых зависимостях; prod healthcheck переключён);
+  единый формат ошибок `{"detail","code"}` для 422/404/405 с эхо `X-Request-Id`;
+  `IdempotencyMiddleware` (Redis `SET NX EX`, TTL 24 ч, повтор без повторного
+  списания LLM-токенов); `deadline_ms` с адаптивным распределением бюджета
+  между позициями и метриками `engine.analyze.*`; JSON-логи structlog с уровнем
+  из `Settings.log_level`; coverage gate ≥80% в CI (фактически 90%).
 - **GDPR-эндпоинты и подписанные ссылки на экспорт (T-139, KI-062/KI-057, итерация 67):**
   `DELETE /v1/users/me` удаляет аккаунт со всеми связанными данными (явные
   `DELETE` вместо каскада `SET NULL`) и пишет `user.delete` в аудит в той же

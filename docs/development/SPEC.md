@@ -284,7 +284,7 @@ multipv)` — уникальный ключ кэша движка + `engine_cach
 
 | Метод | Endpoint | Описание |
 |---|---|---|
-| `POST` | `/v1/analyze` | Принимает PGN/FEN, `level`, возвращает структурированный анализ (moves, evals, motifs). **Без LLM** — быстро. |
+| `POST` | `/v1/analyze` | Принимает PGN/FEN, `level` и опционально `deadline_ms` (T-137), возвращает структурированный анализ (moves, evals, motifs), `engine_wall_time_ms` и `budget_exceeded`. **Без LLM** — быстро. |
 | `POST` | `/v1/commentary` | Принимает `analysis_id` или PGN, `level`, `style`, `language` (`ru`/`en`, T-106), возвращает сгенерированный комментарий. |
 | `POST` | `/v1/chat` | Чат по партии: `{analysis_id, message, language?, selected_ply?}` → ответ LLM с проверкой вариантов; `selected_ply` — выбранный на доске полуход (T-072). |
 | `GET` | `/v1/games/{id}` | Метаданные партии и сохранённые комментарии. |
@@ -295,7 +295,9 @@ multipv)` — уникальный ключ кэша движка + `engine_cach
 | `GET` | `/v1/admin/exports/jobs[/{id}]` | Список/статус джоб выгрузки (`queued/running/done/failed`, download_url). |
 | `GET` | `/v1/admin/exports/jobs/{id}/download` | Скачать готовый JSONL (409 — не готово, 410 — файл вне `EXPORT_DIR`). |
 | `POST` | `/v1/ingest` | Загрузка аннотированных партий в RAG (админ). |
-| `GET` | `/v1/health` | Healthcheck движка, БД, LLM. |
+| `GET` | `/v1/health` | Healthcheck движка, БД, LLM (всегда 200, статус в теле — обратная совместимость). |
+| `GET` | `/v1/live` | Liveness: процесс жив, без проверки зависимостей (KI-066). |
+| `GET` | `/v1/ready` | Readiness: БД/Redis/Stockfish; 200 при готовности, 503 `not_ready` с перечнем компонентов. |
 | `DELETE` | `/v1/users/me` | GDPR: удаление аккаунта и всех данных пользователя (партии, ходы, мотивы, комментарии, правки, аудит); только владелец (T-139). |
 | `GET` | `/v1/users/me/export` | GDPR: экспорт данных пользователя — собирает ZIP в `EXPORT_DIR` и возвращает подписанную ссылку с коротким TTL и отдельным scope (T-139/KI-057). |
 | `GET` | `/v1/users/me/export/download?token=...` | GDPR: скачивание архива по подписанной ссылке, **без JWT/cookie**; TTL `EXPORT_LINK_TTL_MIN` (15 мин), scope `export:download`, подмена/просрочка → 401 `export_link_invalid`. |
@@ -486,6 +488,21 @@ download` отдаёт архив без JWT. С той же подписью в
   (день/месяц), бюджеты в `system_settings`, ответ `429` при исчерпании,
   учёт `cost_usd` по прайсу модели, алерты 80/100% бюджета и отчёт
   «стоимость на комментарий/уровень».
+- **Единый контракт ошибок (KI-067, итерация 68):** все ответы об ошибках —
+  `{"detail","code"}`, включая 422 валидации и 404/405 роутинга; `X-Request-Id`
+  эхо-возвращается для корреляции с логами. Локализация `detail` — по
+  `Accept-Language`; `code` и статус от языка не зависят.
+- **Надёжность API (итерация 68):** `/v1/live` и `/v1/ready` разделяют liveness
+  и readiness; дорогие POST (`/analyze`, `/commentary`, `/chat`) поддерживают
+  `Idempotency-Key` с TTL 24 ч — повтор не запускает Stockfish/LLM и не
+  списывает токены дважды; SSE-маршруты исключены.
+- **Бюджет анализа (T-137):** `deadline_ms` в настройках и запросе
+  `/v1/analyze`; при приближении к лимиту movetime/depth убывают, абсолютный
+  потолок поиска считается после получения движка из пула. Реальное wall-time
+  уходит в `engine.analyze.latency` / `engine.analyze.deadline_exceeded`,
+  чтобы кэш не маскировал просадки.
+- **Логи (KI-069):** structlog + `JSONRenderer`, уровень из `Settings.log_level`,
+  `trace_id/span_id` из contextvars в каждой строке.
 
 Детали схемы, админки, трейсинга и guardrails —
 [DESIGN_ADMIN_AND_OPS.md](DESIGN_ADMIN_AND_OPS.md).

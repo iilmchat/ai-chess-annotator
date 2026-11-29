@@ -35,7 +35,7 @@
 | KI-014 | **Closed** | Med | engine, api | N+1 поисков подряд → 41 с > 30 с. **Закрыт в T-009:** пул из 4 процессов, SLA 14.6 с |
 | KI-015 | Open | Low | api, infra | Rate limiting fail-open при недоступном Redis + гонка `INCR`/`EXPIRE` на первом запросе |
 | KI-016 | Open | Low | api | `analysis_id` = `games.id` (bigint строкой), публичные UUID-идентификаторы не введены |
-| KI-017 | Open | Low | api, engine | SLA держится до ~160 полуходов; более длинные партии выходят за 30 с (нет бюджета/адаптации глубины) |
+| KI-017 | **Closed** | Low | api, engine | SLA держался до ~160 полуходов. **Закрыт в итерации 68 (T-137):** `deadline_ms` + адаптивный бюджет в `app/engine/budget.py`; бенчмарк 200 полуходов — 7.3 с при бюджете 30 с |
 | KI-018 | **Closed** | Low | db | `moves.multipv` не заполнялся. **Закрыт в T-010:** сохраняются PV-линии позиции до хода |
 | KI-019 | Open (частично исправлен) | Med | motifs | Эвристики мотивов без SEE/размеченного набора: recall ≥ 80% (TODO T-010) не измерен. **Итерация 64:** добавлен `is_piece_hanging` (SEE), мотив `hanging_piece` и фильтр вилок; recall по-прежнему не измерен |
 | KI-020 | **Closed** | Low | policy | Жертвы отбрасывались как «зевки». **Закрыт в T-012:** ход с `mate > 0` разрешён всегда |
@@ -84,17 +84,17 @@
 | KI-063 | Open | High | llm, security | Нет единого `SafeHttpClient`: `httpx.AsyncClient` создаётся напрямую в `openai_client.py:391` и `rag/embedder.py:175`, без DNS-валидации/rebinding и allowlist (RULES §7.4) |
 | KI-064 | Open | High | api, audit, finops | `X-Forwarded-For`/`X-User-Id` безусловно доверяются в `audit.py:202-223` и `ratelimit.py:159-168`, тогда как FinOps учитывает `TRUST_FORWARDED_FOR` |
 | KI-065 | Open | High | auth, deploy | `AUTH_COOKIE_SECURE=false` по умолчанию (`config.py:41`) и не переопределён в prod; `POSTGRES_PASSWORD` дефолтится в `chess_dev_password` (compose:21,90) — нет fail-fast |
-| KI-066 | Open | High | api, deploy | `/v1/health` всегда отдаёт HTTP 200, включая `degraded`; нет отдельных `/live` и `/ready` для балансировщика |
-| KI-067 | Open | High | api | Неединый формат ошибок: 422 FastAPI — массив `loc/msg/type`, `/v1/ingest` — `HTTPException` без `code`; нет RFC 9457 |
-| KI-068 | Open | High | api, billing | Нет идемпотентности дорогих POST (`/analyze`, `/commentary`, `/chat`): повтор создаёт новые записи и новый учёт |
-| KI-069 | Open | High | observability | `structlog.configure` отсутствует — дефолтный `ConsoleRenderer`; `Settings.log_level` не применяется (RULES §3.1) |
-| KI-070 | Open | High | ci | `pytest-cov` установлен, но `--cov` и порог ≥80% не включены в CI |
+| KI-066 | **Closed** | High | api, deploy | `/v1/health` всегда отдавал 200. **Закрыт в итерации 68:** `/v1/live` (процесс) и `/v1/ready` (БД/Redis/Stockfish) с 503 при неготовности; prod healthcheck переключён на `/ready` |
+| KI-067 | **Closed** | High | api | **Закрыт в итерации 68:** обработчики `RequestValidationError`/`StarletteHTTPException` → `{"detail","code"}`, эхо `X-Request-Id`; `/v1/ingest` использует доменные ошибки; SPA 404 — JSON |
+| KI-068 | **Closed** | High | api, billing | **Закрыт в итерации 68:** `IdempotencyMiddleware` (Redis SET NX EX, TTL 24 ч, subject + SHA256 ключа), `Idempotent-Replayed: true`; SSE-маршруты исключены |
+| KI-069 | **Closed** | High | observability | **Закрыт в итерации 68:** `app/logging_config.py` — `structlog` + `JSONRenderer`/`ProcessorFormatter`, уровень из `Settings.log_level`, `trace_id` из contextvars |
+| KI-070 | **Closed** | High | ci | **Закрыт в итерации 68:** `pytest --cov=app --cov-fail-under=80` + артефакт `coverage.xml`; фактическое покрытие 90% |
 | KI-071 | Open | High | web | Нет runtime-валидации ответов API: `JSON.parse(text) as T`, SSE `as unknown as` (`api.ts:174,619-626`); Zod отсутствует |
 | KI-072 | Open | High | web, a11y | Нет клавиатурной навигации по доске/ходам/графу и фокус-менеджмента в модалке/меню (WCAG 2.1.1/2.1.2, WAI-ARIA) |
 | KI-073 | Open | High | web | Нет клиентских таймаутов/retry сетевых ошибок и компонентных тестов (`.test.tsx`, jsdom) |
 | KI-074 | Open | Med | docs | Дрейф версий/счётчиков: README (v1.2.0, итерация 65), PROMPT_CURRENT (итерация 24), ARCHITECTURE (v1.0.0), USER_GUIDE (v0.1.0), CHANGELOG без `[1.3.0]…[1.5.0]` |
 
-Всего: **74** (Open: 35, Closed: 39). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. **KI-057 и KI-062 закрыты в итерации 67 (T-139); KI-063…KI-074 остаются открытыми.** KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
+Всего: **74** (Open: 29, Closed: 45). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. **KI-057 и KI-062 закрыты в итерации 67 (T-139); KI-017 и KI-066…KI-070 закрыты в итерации 68; KI-063…KI-065 и KI-071…KI-074 остаются открытыми.** KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
 2 (T-007); KI-013, KI-014 — итерация 3 (T-008); KI-014 закрыт, KI-015…018 — итерация 4 (T-009); KI-018 закрыт, KI-019, KI-020 — итерация 5 (T-010/T-011); KI-020 закрыт, KI-021, KI-022 — итерация 6 (T-012/T-013); KI-022 закрыт, KI-023, KI-024 — итерация 7 (T-014/T-015); KI-025, KI-026 — итерация 9 (T-017); KI-027…029 — итерация 12 (T-021b/T-022); KI-008, KI-009, KI-024…028 закрыты, KI-030 — итерация 14 (T-023); KI-021 закрыт, KI-031, KI-032 — итерация 17 (T-029/T-031); KI-031/KI-032 закрыты, KI-033 — итерация 18 (T-033/T-035); KI-033 закрыт, KI-034 — итерация 19 (T-032); KI-035 — итерация 20 (T-036); KI-035 закрыт, KI-036…038 — итерация 24 (T-041); KI-030 (прогресс без обучения) и KI-039/KI-040 — итерация 25 (T-104/T-036b); KI-036, KI-037, KI-038, KI-039 закрыты, +KI-041…045 — итерация 26; **KI-043 и KI-045 закрыты, +KI-046…048 — итерация 27; KI-046, KI-047 и KI-051 закрыты, +KI-049, KI-050 — итерация 28; KI-048 закрыт (retention), +KI-052 — итерация 29; KI-050 закрыт, +KI-053 — итерация 31; KI-041 и KI-053 закрыты, +KI-054, KI-055 — итерация 32; KI-054 и KI-055 закрыты, +KI-056, KI-057 — итерация 33; +KI-058 — итерация 34 (T-106); KI-058 закрыт — итерация 35 (v1.0.0: PDF/чат/ошибки API на en); +KI-059 — итерация 40 (billing/Stripe live не проверен)**; **KI-030 закрыт — итерация 48 (LoRA 3B 2.87/10 и 7B 3.33/10 против zero-shot 4B 4.40/10; возврат к 4B, пересборка golden dataset с DeepSeek — T-104b); +KI-060 — итерация 48 (языковой дрейф LoRA 7B)**. **KI-060 частично исправлен — итерация 49 (CJK-детектор в `semantic.py`, retry/вырезание в сервисе, `build_gold_dataset_v2.py` с DeepSeek; полное закрытие — после переобучения 7B)**. **KI-061 восстановлен как Closed, KI-060 обновлён — итерация 52 (формат обучения = формат инференса; v3-PGN 3.67/10, CJK 0.00% (0/3); KI-061 закрыт, KI-060 остаётся Open)**. **Итерация 53: SSE-фильтр комментария (`CjkStreamBuffer`) — иероглифы не попадают в `delta`; KI-060 остаётся Open (chat-SSE, диапазон U+4E00–9FFF, v4 500+)**. **Итерация 57: тот же фильтр вынесен в общий `app/streaming.py` и подключён в chat-SSE (`app/chat/streaming.py`), legacy cache-hit очищается — стриминговый остаток KI-060 закрыт; KI-060 остаётся Open (переобучение 7B, диапазон U+4E00–9FFF, полный v4-eval 500+)**. **Итерация 65: KI-030 окончательно закрыт — v4 3B на 489 чистых записях дала 2.60/10 против 3.60/10 у 7B на шумных; для 7/10 нужны 7B+чистые данные и GPU 12+ ГБ VRAM.**
 
 ---
@@ -448,7 +448,7 @@ fail-closed с 503 и бюджетом на «пропуск» N запросо�
 
 ---
 
-## KI-017 · Open · Low · api, engine
+## KI-017 · Closed · Low · api, engine
 
 **Симптом.** SLA «≤ 30 с» проверен на 53 полуходах (14.6 с). Для партии
 из 160+ полуходов на «клубе» время ≈ `N/4` секунд и выходит за 30 с;
@@ -465,6 +465,12 @@ fail-closed с 503 и бюджетом на «пропуск» N запросо�
 лимиту снижать `movetime`/глубину для оставшихся позиций, либо считать
 `delta` только по критическим ходам (кандидат — T-011/T-023). Плюс кэш по
 `fen_hash` (`retrieval_cache` уже в схеме).
+
+**Закрыт в итерации 68 (T-137).** `app/engine/budget.py` планирует
+`depth/movetime` до старта волн пула; `deadline_ms` приходит из настроек или
+тела запроса, ответ несёт `engine_wall_time_ms/deadline_ms/budget_exceeded`,
+метрики — `engine.analyze.latency` и `engine.analyze.deadline_exceeded`.
+Бенчмарк 200 полуходов: 7.3 с при бюджете 30 с.
 
 ---
 
@@ -2125,7 +2131,7 @@ SPEC был обновлён вперёд реализации. Нарушени
 
 ---
 
-## KI-066 · Open · High · api, deploy
+## KI-066 · Closed · High · api, deploy
 
 **Симптом.** `app/api/v1/health.py:67-83` всегда возвращает HTTP 200, даже когда
 компоненты `degraded`/`error`; `/live` и `/ready` отсутствуют.
@@ -2136,9 +2142,14 @@ SPEC был обновлён вперёд реализации. Нарушени
 **План закрытия.** `/live` (процесс) и `/ready` (БД/Redis/Stockfish) с корректными
 кодами; пробы в compose/k8s; отдельный readiness для LLM-провайдера.
 
+**Закрыт в итерации 68.** `/v1/live` (всегда 200) и `/v1/ready` (200/503,
+компоненты `db/redis/stockfish`; LLM опциональна); prod healthcheck
+(`docker-compose.prod.yml`) переключён на `/v1/ready`. `/v1/health` сохранён
+для обратной совместимости (200 + статус в теле).
+
 ---
 
-## KI-067 · Open · High · api
+## KI-067 · Closed · High · api
 
 **Симптом.** Единый формат `{"detail","code"}` работает только для `AppError` и 500.
 422 FastAPI возвращает массив `loc/msg/type`, `/v1/ingest:49,56` — голый `HTTPException`
@@ -2149,9 +2160,15 @@ SPEC был обновлён вперёд реализации. Нарушени
 **План закрытия.** Один error-handler для всех кодов, машиночитаемый `code`, эхо
 `X-Request-Id`; обновить контракт в SPEC и тесты API.
 
+**Закрыт в итерации 68.** `RequestValidationError` (422 → `validation_error`)
+и `StarletteHTTPException` (404/405/… → `not_found`/…) отдают
+`{"detail","code"}`; `X-Request-Id` возвращается в заголовке; `/v1/ingest`
+переведён на доменные ошибки; SPA 404 тоже JSON. RFC 9457 сознательно не
+внедрён: смена `Content-Type` сломала бы существующих клиентов.
+
 ---
 
-## KI-068 · Open · High · api, billing
+## KI-068 · Closed · High · api, billing
 
 **Симптом.** Повтор `POST /v1/analyze` (`analyze.py:120-169`), `/commentary`
 (`commentary.py:135-194`), `/chat` (`chat.py:144-188`) создаёт новые записи и новый
@@ -2161,9 +2178,14 @@ SPEC был обновлён вперёд реализации. Нарушени
 **План закрытия.** Idempotency-ключ с TTL в Redis/БД для мутаций; в response — тот же
 результат при повторе; интеграционные тесты.
 
+**Закрыт в итерации 68.** `app/api/idempotency.py`: `SET NX EX` (lock 60 с,
+результат 24 ч), ключ = `sha256(Idempotency-Key)` + subject из `request_subject`
+(JWT/IP) + путь; replay до TokenBudget (нет двойного списания), заголовок
+`Idempotent-Replayed: true`; SSE-маршруты исключены; Redis fail-open.
+
 ---
 
-## KI-069 · Open · High · observability
+## KI-069 · Closed · High · observability
 
 **Симптом.** `structlog.configure(...)` в `app/` отсутствует: работает дефолтный
 цветной `ConsoleRenderer`. `Settings.log_level` (`config.py:16`) нигде не применяется.
@@ -2172,9 +2194,14 @@ SPEC был обновлён вперёд реализации. Нарушени
 **План закрытия.** Настроить `JSONRenderer` + `ProcessorFormatter`, уровни из
 `Settings.log_level`, тест формата логов.
 
+**Закрыт в итерации 68.** `app/logging_config.py`: `structlog.configure` +
+`ProcessorFormatter(JSONRenderer)` на stdlib-root, уровень из `Settings`,
+`trace_id/span_id` из contextvars; конфигурация идемпотентна при повторных
+`create_app()`. Тест `test_logging_config.py` проверяет JSON и поля уровня.
+
 ---
 
-## KI-070 · Open · High · ci
+## KI-070 · Closed · High · ci
 
 **Симптом.** `pytest-cov` в `pyproject.toml:74`, но `--cov` нет в `addopts` и в
 `ci.yml:74-82`; цель ≥80% для `app/` (RULES §4.4) не измеряется.
@@ -2182,6 +2209,12 @@ SPEC был обновлён вперёд реализации. Нарушени
 **Обход / текущее поведение.** Покрытие оценивается вручную.
 **План закрытия.** `pytest --cov=app --cov-report=xml --cov-fail-under=80` + артефакт
 отчёта; отдельный порог для `web/src` (≥60%).
+
+**Закрыт в итерации 68.** CI-шаг `Pytest` запускается с `--cov=app
+--cov-report=term-missing --cov-report=xml --cov-fail-under=80`;
+`coverage.xml` загружается артефактом и добавлен в `.gitignore`.
+Фактическое покрытие на этой итерации — **90%** (7809 строк, 743 непокрытых).
+Порог для `web/src` остаётся задачей KI-074.
 
 ---
 

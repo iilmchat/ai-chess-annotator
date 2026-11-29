@@ -1438,7 +1438,7 @@ T-032b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-недел
   `ruff`/`mypy`/`pytest` зелёные; KI-019 обновлён; отчёт §2.18.
 - **Оценка:** 1.5
 
-### [ ] T-137. Адаптивный бюджет времени движка `deadline_ms` (KI-017)
+### [x] T-137. Адаптивный бюджет времени движка `deadline_ms` (KI-017, итерация 68)
 - **Зависит от:** T-008, T-108, T-109b
 - **Что:** параметр `deadline_ms` (в `Settings` и в запросе `/v1/analyze`)
   ограничивает суммарное время анализа по всем полуходам; `EngineService`
@@ -1451,6 +1451,15 @@ T-032b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-недел
   поведение прежнее; `ruff`/`mypy`/`pytest` зелёные; KI-017 обновлён;
   отчёт §2.18.
 - **Оценка:** 2
+- **Статус итерации 68:** `app/engine/budget.py` — чистый планировщик:
+  `deadline_ms=0` сохраняет профиль и ключи кэша, иначе movetime/depth
+  убывают монотонно к концу партии; абсолютный потолок считается **после**
+  получения движка из пула (иначе ожидание в очереди съедает бюджет поздних
+  волн). `AnalyzeRequest.deadline_ms`, поля ответа `engine_wall_time_ms/
+  deadline_ms/budget_exceeded`, метрики `engine.analyze.latency` и
+  `engine.analyze.deadline_exceeded`. Бенчмарк: 200 полуходов с
+  `deadline_ms=30000` — 7.3 с, `budget_exceeded=false` (DoD SPEC §9).
+  KI-017 закрыт.
 
 ### [ ] T-138. Строгий парсинг movetext PGN (KI-012)
 - **Зависит от:** T-007

@@ -94,9 +94,17 @@ class EnginePool:
         multipv: int | None = None,
         movetime_ms: int | None = None,
         deadline_s: float | None = None,
+        deadline_after_ms: int | None = None,
     ) -> list[EngineLine]:
-        """Проанализировать одну позицию на свободном движке."""
+        """Проанализировать одну позицию на свободном движке.
+
+        ``deadline_after_ms`` — относительный потолок, который превращается
+        в абсолютный **после** получения свободного движка (иначе время
+        ожидания в очереди съедает бюджет поздних волн).
+        """
         service = await self._idle.get()
+        if deadline_after_ms is not None:
+            deadline_s = asyncio.get_running_loop().time() + deadline_after_ms / 1000
         try:
             return await service.analyze(
                 fen,
@@ -153,22 +161,16 @@ class EnginePool:
         async def worker(index: int, fen: str) -> None:
             try:
                 budget = budgets[index]
-                # Абсолютный потолок считаем в момент старта поиска: общий
-                # deadline из планировщика, посчитанный заранее для всех
-                # волн, истёк бы к моменту старта поздних позиций.
-                deadline_s = (
-                    asyncio.get_running_loop().time()
-                    + budget.movetime_ms / 1000
-                    + 0.5
-                    if budget.deadline_s is not None
-                    else None
-                )
                 results[index] = await self.analyze(
                     fen,
                     level,
                     depth=budget.depth,
                     movetime_ms=budget.movetime_ms,
-                    deadline_s=deadline_s,
+                    deadline_after_ms=(
+                        budget.movetime_ms + 500
+                        if budget.deadline_s is not None
+                        else None
+                    ),
                 )
             except Exception as exc:
                 errors.append(exc)
