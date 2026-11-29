@@ -3,6 +3,9 @@ name: ci
 on:
   push:
     branches: [main]
+    # T-027: publish-docker срабатывает только на теге, но без tags
+    # workflow на тег не запускался вовсе (KI-079).
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
