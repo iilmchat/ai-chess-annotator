@@ -1,4 +1,4 @@
-# ARCHITECTURE — ChessAnnotator v1.5.0
+# ARCHITECTURE — ChessAnnotator v1.6.0
 
 > Как устроена система сейчас. Источник истины по требованиям — `SPEC.md`;
 > здесь — фактическая реализация (итерация 69) и границы.
@@ -432,3 +432,5 @@ FinOps, semantic cache, guardrails, audit, фоновые выгрузки и
 observability-стек закрыты. Дальше: живой слепой тест (T-024), вычитка
 EN-промптов носителем, качество LLM/LoRA (7B, T-104b), signed URL (KI-057),
 multi-tenant и SSO (Backlog T-111…T-119).
+
+

@@ -419,8 +419,8 @@ docker compose -f docker-compose.observability.yml up -d
 
 | Показатель | Значение |
 |---|---|
-| Версия | **v1.2.0** (KI-030 **Closed** в итерации 48: LoRA 3B/7B — 2.87/3.33 против zero-shot 4B 4.40/10, возврат к 4B; пересборка golden dataset — T-104b; KI-060 — языковой дрейф 7B) |
-| Итерация | **70 — Release Hardening**: KI-074 (coverage 71.7%, axe, X-Request-Id), T-135/T-136 (семантика + бенчмарк мотивов), T-140 (real E2E + stub-LLM), T-141 (scheduler); T-123 — KI-076; готовится **v1.5.0** |
+| Версия | **v1.6.0** (Release Hardening: GDPR, надёжность API, a11y, семантика, real E2E, scheduler; KI-030 Closed, KI-060 Open — добучение v4-7B) |
+| Итерация | **70 — Release Hardening**: KI-074 (coverage 71.7%, axe, X-Request-Id), T-135/T-136 (семантика + бенчмарк мотивов), T-140 (real E2E + stub-LLM), T-141 (scheduler); T-123 — KI-076; выпущен **v1.6.0** |
 | Backend-тесты | **1537 passed, 17 skipped, 1 xfailed** (итерация 70; attribution/benchmark/scheduler/config; покрытие `app/` — 90%, CI-порог 80%) |
 | Frontend-тесты | **251 passed** (32 файла: unit, компонентные и страницы; Zod-схемы, retry/валидация API, keyboard/focus; jsdom + Testing Library; покрытие `web/src` — **71.74%**, порог 60%) |
 | Уровней ассистента | **3** (beginner / club / gm) |
@@ -462,3 +462,5 @@ docker compose -f docker-compose.observability.yml up -d
 ## Лицензия
 
 **Proprietary.** © 2026 RuChating (iilmchat). Все права защищены.
+
+

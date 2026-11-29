@@ -1,4 +1,4 @@
-# USER_GUIDE — ChessAnnotator v1.5.0
+# USER_GUIDE — ChessAnnotator v1.6.0
 
 > Как загрузить партию, посмотреть разбор, получить комментарий, поправить
 > его и задать вопрос чату. Скриншоты не приложены: интерфейс
@@ -443,3 +443,5 @@ billing_invalid_signature`. Повторная доставка события �
 Дальше: [ASSISTANT_LEVELS.md](ASSISTANT_LEVELS.md),
 [GETTING_STARTED.md](../development/GETTING_STARTED.md),
 [MANUAL_TESTING_GUIDE.md](../qa/MANUAL_TESTING_GUIDE.md).
+
+

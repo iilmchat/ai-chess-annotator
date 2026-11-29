@@ -1,6 +1,6 @@
 # PROMPT_CURRENT — актуальные системные инструкции
 
-> **Версия:** 2.4 · **Синхронизировано:** 2026-11-29 (итерация 70, release v1.5.0)
+> **Версия:** 2.4 · **Синхронизировано:** 2026-11-29 (итерация 70, release v1.6.0)
 > **Источник:** `docs/development/PROMPT_FOR_DSH.md` (копия 1:1, ниже — без
 > изменений) + метрики и правила текущей итерации.
 >
@@ -13,7 +13,7 @@
 
 | Показатель | Значение | Проверка |
 | :--- | :--- | :--- |
-| Итерация | 70 — Release Hardening / v1.5.0 (KI-074, T-135/136/140/141; T-123 — KI-076) |
+| Итерация | 70 — Release Hardening / v1.6.0 (KI-074, T-135/136/140/141; T-123 — KI-076) |
 | Backend-тесты | 1537 passed + 17 skipped + 1 xfailed (итерация 70) | `pytest -q` |
 | Frontend-тесты | 251 passed (32 файла; unit + component + pages; jsdom) | `pnpm --dir web test` |
 | `ruff check .` | 0 ошибок | CI job `backend` |
@@ -167,3 +167,5 @@
     OTel, FinOps, semantic cache, guardrails, audit). До публичного деплоя
     закрыть KI-026 (`/v1/ingest` без auth), KI-028 (нет SSE) и KI-030
     (качество LLM-комментариев).
+
+
