@@ -40,7 +40,7 @@
 - T-136: 5 unit (fixture schema + precision/recall).
 - T-140: 1 real-only Playwright сценарий; локально 4 сценария + history.
 - T-141: 5 unit-тестов расписания.
-- Всего backend: **1537 passed**, frontend: **251 passed**.
+- Всего backend: **1541 passed** в CI (локально 1537), frontend: **251 passed**.
 
 ---
 

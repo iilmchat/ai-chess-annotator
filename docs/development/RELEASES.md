@@ -4307,8 +4307,10 @@ v4 — LoRA/PEFT на **489 чистых записях DeepSeek**, экспор
 
 ### Метрики
 
-- **Backend:** 1537 passed (после очистки e2e-данных), 17 skipped, 1 xfailed;
+- **Backend:** 1541 passed, 12 skipped, 1 xfailed в CI (локально 1537/17);
   `ruff`/`mypy` (99 файлов) — 0; coverage `app/` 90%.
+- **CI:** run `46274335274` (main) — backend/frontend/e2e/docker/e2e-real
+  success; run `46275588879` (tag v1.6.0) — `publish-docker: success`.
 - **Frontend:** 251 passed (32 файла), coverage 71.74%, build 11.92 с;
   mocked E2E — 68 passed; real E2E — 4 + history (1 passed/1 skipped).
 - **Motif benchmark:** `hanging_piece` 100/100, `fork` 100/100, FP=0.

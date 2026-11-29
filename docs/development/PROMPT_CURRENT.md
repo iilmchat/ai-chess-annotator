@@ -14,14 +14,14 @@
 | Показатель | Значение | Проверка |
 | :--- | :--- | :--- |
 | Итерация | 70 — Release Hardening / v1.6.0 (KI-074, T-135/136/140/141; T-123 — KI-076) |
-| Backend-тесты | 1537 passed + 17 skipped + 1 xfailed (итерация 70) | `pytest -q` |
+| Backend-тесты | 1541 passed + 12 skipped + 1 xfailed (CI, итерация 70; локально 1537/17) | `pytest -q` |
 | Frontend-тесты | 251 passed (32 файла; unit + component + pages; jsdom) | `pnpm --dir web test` |
 | `ruff check .` | 0 ошибок | CI job `backend` |
 | `mypy app` | 0 ошибок (strict), 97 файлов | CI job `backend` |
 | Миграции | 15 ревизий, head `f2b3c4d5e6a7`, 16 таблиц | `alembic current`, `alembic check` |
 | Frontend build | `pnpm --dir web build` — ✓ 11.9 с; coverage 43% (цель 60 — KI-074) | `pnpm --dir web build` |
 | Healthcheck | `/v1/live` (200), `/v1/ready` (200/503); prod healthcheck → `/ready` | `GET /v1/live`, `/v1/ready` |
-| Открытых KI | 78 всего: 26 Open, 52 Closed (KI-063…KI-065, KI-075…KI-078, KI-060 и др.) | `docs/KNOWN_ISSUES.md` |
+| Открытых KI | 79 всего: 26 Open, 53 Closed (KI-063…KI-065, KI-075…KI-078, KI-060 и др.) | `docs/KNOWN_ISSUES.md` |
 
 ---
 
