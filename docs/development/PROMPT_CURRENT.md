@@ -21,7 +21,7 @@
 | Миграции | 15 ревизий, head `f2b3c4d5e6a7`, 16 таблиц | `alembic current`, `alembic check` |
 | Frontend build | `pnpm --dir web build` — ✓ 11.9 с; coverage 43% (цель 60 — KI-074) | `pnpm --dir web build` |
 | Healthcheck | `/v1/live` (200), `/v1/ready` (200/503); prod healthcheck → `/ready` | `GET /v1/live`, `/v1/ready` |
-| Открытых KI | 77 всего: 25 Open, 52 Closed (KI-063…KI-065, KI-075, KI-076, KI-077, KI-060 и др.) | `docs/KNOWN_ISSUES.md` |
+| Открытых KI | 78 всего: 26 Open, 52 Closed (KI-063…KI-065, KI-075…KI-078, KI-060 и др.) | `docs/KNOWN_ISSUES.md` |
 
 ---
 
