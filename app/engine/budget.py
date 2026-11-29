@@ -70,11 +70,16 @@ def plan_search_budget(
     movetime = max(
         MIN_MOVETIME_MS, min(profile.movetime_ms, int(slice_ms))
     )
-    depth = profile.depth
-    if slice_ms < 0.5 * profile.movetime_ms:
-        depth = max(
-            MIN_DEPTH, round(profile.depth * movetime / profile.movetime_ms)
-        )
+    # В budget-режиме глубина масштабируется всегда: на медленном CI
+    # профильные 18 при 0.6 с поиска дают timeout, хотя movetime формально
+    # соблюдён. Коэффициент 0.7 оставляет запас на чтение UCI.
+    depth = max(
+        MIN_DEPTH,
+        min(
+            profile.depth,
+            round(profile.depth * movetime / profile.movetime_ms * 0.7),
+        ),
+    )
 
     current = time.monotonic() if now is None else now
     return SearchBudget(
