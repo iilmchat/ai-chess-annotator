@@ -160,6 +160,135 @@ jobs:
         # уронит uvicorn. Проверяем импорт без инфраструктуры.
         run: docker run --rm chessannotator:ci python -c "import app.main"
 
+  # T-140/KI-040: real backend + Stub-LLM, без page.route-моков.
+  e2e-real:
+    needs: [backend, frontend, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: chessannotator
+          POSTGRES_USER: chess
+          POSTGRES_PASSWORD: chess_dev_password
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U chess -d chessannotator"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      APP_ENV: test
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5434"
+      POSTGRES_DB: chessannotator
+      POSTGRES_USER: chess
+      POSTGRES_PASSWORD: chess_dev_password
+      REDIS_URL: redis://127.0.0.1:6380/0
+      STOCKFISH_PATH: /usr/games/stockfish
+      LLM_LOCAL_BACKEND_URL: http://127.0.0.1:8034/v1
+      VLLM_BASE_URL: http://127.0.0.1:8034/v1
+      VLLM_MODEL: stub-chess
+      VLLM_API_KEY: stub
+      DEEPSEEK_API_KEY: ""
+      LLM_WARMUP_ENABLED: "false"
+      LLM_TEMPERATURE: "0"
+      LLM_MAX_TOKENS: "128"
+      EMBEDDING_PROVIDER: hash
+      SEMANTIC_CACHE_ENABLED: "false"
+      RAG_ENABLED: "false"
+      RATE_LIMIT_ENABLED: "false"
+      DAILY_TOKEN_LIMIT_FREE: "1000000"
+      CORS_ORIGINS: http://127.0.0.1:5173
+      JWT_SECRET: ci_e2e_real_backend_secret_32_chars_min
+      AUTH_AUTO_VERIFY_EMAILS: "true"
+      ENGINE_POOL_SIZE: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
+      - name: Install Stockfish + cairo
+        run: sudo apt-get update && sudo apt-get install -y stockfish libcairo2
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Alembic upgrade
+        run: alembic upgrade head
+      - name: Start stub-LLM
+        run: |
+          python tests/fixtures/stub_llm.py --port 8034 > stub-llm.log 2>&1 &
+          echo $! > stub-llm.pid
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8034/v1/models && exit 0
+            sleep 1
+          done
+          cat stub-llm.log; exit 1
+      - name: Start API
+        run: |
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 > api.log 2>&1 &
+          echo $! > api.pid
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8000/v1/ready && exit 0
+            sleep 1
+          done
+          cat api.log; exit 1
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.14.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install web deps
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright E2E (real backend + stub-LLM)
+        working-directory: web
+        env:
+          E2E_REAL_BACKEND: "1"
+          VITE_API_PROXY: http://127.0.0.1:8000
+        run: >
+          pnpm exec playwright test
+          e2e/auth.spec.ts e2e/analyze.spec.ts e2e/commentary.spec.ts
+          e2e/history.spec.ts e2e/chat.spec.ts
+          --project=chromium
+      - name: Dump logs on failure
+        if: failure()
+        run: |
+          echo '--- api.log ---'; tail -n 300 api.log || true
+          echo '--- stub-llm.log ---'; tail -n 100 stub-llm.log || true
+      - name: Upload Playwright artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-real-report
+          path: |
+            web/test-results/
+            web/playwright-report/
+          retention-days: 7
+      - name: Stop background processes
+        if: always()
+        run: kill "$(cat api.pid)" "$(cat stub-llm.pid)" 2>/dev/null || true
+
   # T-027: публикация образа в GHCR только по тегу v* (release).
   # На обычных push/PR job пропускается; права packages: write выданы
   # только этому job-у, а не всему workflow.

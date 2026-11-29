@@ -82,6 +82,36 @@ services:
       - no-new-privileges:true
     command: ["arq", "worker.WorkerSettings"]
 
+  # T-141: retention/агрегация без docker.sock и root — тот же образ,
+  # те же env/volume, отдельный процесс.
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      APP_ENV: prod
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-chessannotator}
+      POSTGRES_USER: ${POSTGRES_USER:-chess}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chess_dev_password}
+      REDIS_URL: redis://redis:6379/0
+      EXPORT_DIR: /app/data/exports
+      TZ: UTC
+    volumes:
+      - prod_export_data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    command: ["python", "-m", "app.scheduler"]
+
   postgres:
     image: pgvector/pgvector:pg17
     restart: unless-stopped

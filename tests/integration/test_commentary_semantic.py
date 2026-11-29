@@ -196,6 +196,76 @@ async def test_correct_evaluation_needs_single_attempt(
     assert len(llm.prompts) == 1
 
 
+# --- T-135: атрибуция мотивов и лучшего хода ------------------------------
+
+
+async def _add_fork(session: AsyncSession, game: Game, ply: int = 3) -> None:
+    from sqlalchemy import select
+
+    from app.db.models import Motif as MotifRow
+
+    move = await session.scalar(
+        select(Move).where(Move.game_id == game.id, Move.ply == ply)
+    )
+    assert move is not None
+    session.add(
+        MotifRow(
+            move_id=move.id,
+            type="fork",
+            description="тестовая вилка",
+            importance=3,
+        )
+    )
+    await session.flush()
+
+
+async def test_wrong_motif_attribution_triggers_retry(
+    session: AsyncSession,
+) -> None:
+    game = await _seed_game(session)
+    # Вилка есть на 1-м полуходе, а текст утверждает её на 3-м.
+    await _add_fork(session, game, ply=1)
+    wrong = "На 2-м ходу белых была вилка."
+    llm = ScriptedLLM([wrong, LEGAL_TEXT])
+
+    result = await generate_commentary(session, game.id, "club", client=llm)
+
+    assert result.attempts == 2
+    assert "вилка" in llm.prompts[1]
+    assert "ВНИМАНИЕ" in llm.prompts[1]
+
+
+async def test_correct_motif_attribution_needs_single_attempt(
+    session: AsyncSession,
+) -> None:
+    game = await _seed_game(session)
+    await _add_fork(session, game)
+    correct = "На 2-м ходу белых была вилка."
+    llm = ScriptedLLM([correct])
+
+    result = await generate_commentary(session, game.id, "club", client=llm)
+
+    assert result.attempts == 1
+    assert result.text == correct
+
+
+async def test_last_attempt_strips_wrong_best_move(
+    session: AsyncSession,
+) -> None:
+    game = await _seed_game(session)
+    text = "Лучший ход на 2-м ходу белых — Nf3. Партия началась с хода d4."
+    llm = ScriptedLLM([text])
+    settings = get_settings().model_copy(update={"commentary_max_retries": 0})
+
+    result = await generate_commentary(
+        session, game.id, "club", settings=settings, client=llm
+    )
+
+    assert result.validated is True
+    assert "Nf3" not in result.text
+    assert "Партия началась с хода d4." in result.text
+
+
 # --- последняя попытка: вырезание вместо 502 ------------------------------
 
 

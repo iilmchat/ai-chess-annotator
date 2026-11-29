@@ -58,6 +58,7 @@ from typing import TYPE_CHECKING, Literal
 import chess
 from opentelemetry.trace import Status, StatusCode
 
+from app.engine.validator import SAN_PATTERN
 from app.ingestion.parser import parse_fen
 from app.observability import get_tracer
 
@@ -68,12 +69,14 @@ __all__ = [
     "CJK_MAX_SHARE",
     "CJK_PATTERN",
     "EVAL_TOLERANCE_PAWNS",
+    "AttributionClaim",
     "CjkSanitizeResult",
     "EvaluationClaim",
     "SemanticClaim",
     "cjk_share",
     "cjk_warning",
     "count_cjk",
+    "extract_attribution_claims",
     "extract_evaluation_claims",
     "extract_semantic_claims",
     "has_cjk",
@@ -269,6 +272,177 @@ class EvaluationClaim:
     mate_in: int | None = None
 
 
+#: Вид атрибуции: мотив или «лучший ход» (T-135).
+AttributionKind = Literal["motif", "best_move"]
+
+
+@dataclass(frozen=True, slots=True)
+class AttributionClaim:
+    """Утверждение «мотив/лучший ход относится к ходу N» (KI-023)."""
+
+    sentence: str
+    text: str
+    kind: AttributionKind
+    plies: tuple[int, ...]
+    motif_type: str | None = None
+    san: str | None = None
+
+
+#: Мотивы, для которых проверяется атрибуция в v1 (T-135).
+_ATTRIBUTABLE_MOTIFS: frozenset[str] = frozenset(
+    {"fork", "pin", "hanging_piece"}
+)
+
+_RU_MOTIF_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bвилк\w*", re.IGNORECASE), "fork"),
+    (re.compile(r"\bсвязк\w*", re.IGNORECASE), "pin"),
+    (
+        re.compile(
+            r"\bвисящ\w*|\bвисит\b|\bвисят\b|\bпод[ \t]+боем\b",
+            re.IGNORECASE,
+        ),
+        "hanging_piece",
+    ),
+)
+_EN_MOTIF_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bfork\w*", re.IGNORECASE), "fork"),
+    (re.compile(r"\bpin(?:s|ned|ning)?\b", re.IGNORECASE), "pin"),
+    (
+        re.compile(r"\bhanging[ \t]+piece\b|\bhang(?:s|ing)\b", re.IGNORECASE),
+        "hanging_piece",
+    ),
+)
+
+#: «12-й ход», «на 12-м ходу», «12-м полуходе», «ход 12».
+_RU_MOVE_REF = re.compile(
+    r"(?:(?P<side_before>бел\w*|чёрн\w*|черн\w*)[ \t]+)?"
+    r"(?:"
+    r"(?P<ply>\d{1,3})[ \t]*(?:-?(?:й|м|ом|ем))?[ \t]*полуход[а-я]*"
+    r"|(?P<num>\d{1,3})[ \t]*(?:-?(?:й|м|ом|ем))?[ \t]*ход\w*"
+    r"|ход\w*[ \t]*(?P<num2>\d{1,3})\b"
+    r")"
+    r"(?:[ \t]+(?P<side_after>бел\w*|чёрн\w*|черн\w*))?",
+    re.IGNORECASE,
+)
+_RU_ELLIPSIS_REF = re.compile(r"(?P<num>\d{1,3})\s*(?:\.\.\.|…)", re.IGNORECASE)
+_EN_MOVE_REF = re.compile(
+    r"(?:(?P<side_before>white|black)[ \t]+)?"
+    r"(?:move[ \t]+(?P<num>\d{1,3})|(?P<num2>\d{1,3})(?:st|nd|rd|th)?[ \t]+move)"
+    r"(?:[ \t]+(?P<side_after>white|black))?",
+    re.IGNORECASE,
+)
+
+_RU_BEST_PHRASES = re.compile(
+    r"(?:лучш\w*[ \t]+ход\w*|"
+    r"лучше[ \t]+(?:было[ \t]+)?(?:сыграть[ \t]+|пойти[ \t]+)?|"
+    r"движок[ \t]+(?:предпочит\w*|предлаг\w*|считает[ \t]+лучшим))",
+    re.IGNORECASE,
+)
+_EN_BEST_PHRASES = re.compile(
+    r"(?:\bbest[ \t]+move\b|\bbetter[ \t]+(?:was|is)\b|"
+    r"\bengine(?:'s)?[ \t]+best\b|\bengine[ \t]+preferred\b)",
+    re.IGNORECASE,
+)
+
+
+def _move_ref_plies(sentence: str) -> tuple[int, ...]:
+    """Полуходы, на которые ссылается предложение (пусто — ссылки нет)."""
+    plies: set[int] = set()
+    for pattern in (_RU_MOVE_REF, _EN_MOVE_REF):
+        for match in pattern.finditer(sentence):
+            groups = match.groupdict()
+            side_raw = groups.get("side_before") or groups.get("side_after")
+            side = _parse_color(side_raw)
+            if groups.get("ply"):
+                plies.add(int(groups["ply"]))
+                continue
+            number_raw = groups.get("num") or groups.get("num2")
+            if not number_raw:
+                continue
+            number = int(number_raw)
+            if side == chess.WHITE:
+                plies.add(2 * number - 1)
+            elif side == chess.BLACK:
+                plies.add(2 * number)
+            else:
+                plies.add(2 * number - 1)
+                plies.add(2 * number)
+    for match in _RU_ELLIPSIS_REF.finditer(sentence):
+        number = int(match.group("num"))
+        plies.add(2 * number)
+    return tuple(sorted(plies))
+
+
+def _sentence_pairs(text: str) -> list[tuple[int, str, str]]:
+    """(start, sentence, previous_sentence) для каждого предложения."""
+    spans = _sentence_spans(text)
+    result: list[tuple[int, str, str]] = []
+    for index, (start, end) in enumerate(spans):
+        sentence = text[start:end].strip()
+        previous = ""
+        if index > 0:
+            prev_start, prev_end = spans[index - 1]
+            between = text[prev_end:start]
+            if "\n\n" not in between:
+                previous = text[prev_start:prev_end].strip()
+        result.append((start, sentence, previous))
+    return result
+
+
+def extract_attribution_claims(text: str) -> list[AttributionClaim]:
+    """Извлечь утверждения «мотив/лучший ход на ходу N» (RU/EN).
+
+    Если в предложении нет ссылки на ход, берётся ссылка из предыдущего
+    предложения того же абзаца. Без ссылки утверждение не проверяется —
+    это главный предохранитель от ложных срабатываний.
+    """
+    if not text or not text.strip():
+        return []
+    claims: list[AttributionClaim] = []
+    seen: set[tuple[object, ...]] = set()
+    for _start, sentence, previous in _sentence_pairs(text):
+        plies = _move_ref_plies(sentence) or _move_ref_plies(previous)
+        if not plies:
+            continue
+        for pattern, motif_type in (*_RU_MOTIF_PATTERNS, *_EN_MOTIF_PATTERNS):
+            for match in pattern.finditer(sentence):
+                motif_key = ("motif", motif_type, plies, _normalize_text(sentence))
+                if motif_key in seen:
+                    continue
+                seen.add(motif_key)
+                claims.append(
+                    AttributionClaim(
+                        sentence=sentence,
+                        text=" ".join(match.group(0).split()),
+                        kind="motif",
+                        plies=plies,
+                        motif_type=motif_type,
+                    )
+                )
+        for phrase_pattern in (_RU_BEST_PHRASES, _EN_BEST_PHRASES):
+            for phrase in phrase_pattern.finditer(sentence):
+                tail = sentence[phrase.end() : phrase.end() + 80]
+                san_match = SAN_PATTERN.search(tail)
+                if san_match is None:
+                    continue
+                best_key = ("best_move", plies, _normalize_text(sentence))
+                if best_key in seen:
+                    continue
+                seen.add(best_key)
+                claims.append(
+                    AttributionClaim(
+                        sentence=sentence,
+                        text=" ".join(
+                            sentence[phrase.start() : phrase.end() + san_match.end()].split()
+                        ),
+                        kind="best_move",
+                        plies=plies,
+                        san=san_match.group(0),
+                    )
+                )
+    return claims
+
+
 def extract_semantic_claims(text: str) -> list[SemanticClaim]:
     """Извлечь семантические утверждения из текста комментария.
 
@@ -449,7 +623,8 @@ def validate_semantic_claims(
     evaluation_claims = (
         extract_evaluation_claims(text) if analyses else []
     )
-    if not claims and not evaluation_claims:
+    attribution_claims = extract_attribution_claims(text) if analyses else []
+    if not claims and not evaluation_claims and not attribution_claims:
         return (True, [])
 
     tracer = get_tracer()
@@ -458,6 +633,9 @@ def validate_semantic_claims(
         span.set_attribute("semantic.claims", len(claims))
         span.set_attribute(
             "semantic.evaluation_claims", len(evaluation_claims)
+        )
+        span.set_attribute(
+            "semantic.attribution_claims", len(attribution_claims)
         )
         if mainline_san is not None:
             span.set_attribute("semantic.mainline_moves", len(mainline_san))
@@ -481,6 +659,14 @@ def validate_semantic_claims(
                 if _evaluation_holds(evaluation, known_cp, known_mates):
                     continue
                 label = _normalize_text(evaluation.text)
+                if label and label not in seen:
+                    seen.add(label)
+                    problems.append(label)
+            analyses_by_ply = {analysis.ply: analysis for analysis in analyses or ()}
+            for attribution in attribution_claims:
+                if _attribution_holds(attribution, analyses_by_ply, positions):
+                    continue
+                label = _normalize_text(attribution.text)
                 if label and label not in seen:
                     seen.add(label)
                     problems.append(label)
@@ -827,6 +1013,61 @@ def _claim_holds(claim: SemanticClaim, positions: Sequence[chess.Board]) -> bool
         if claim.color is not None and piece.color != claim.color:
             continue
         return True
+    return False
+
+
+def _normalize_san(san: str) -> str:
+    """Нормализовать SAN для сравнения (без +/#/!, 0→O)."""
+    cleaned = san.strip().replace("0", "O")
+    return "".join(char for char in cleaned if char not in "+#!? ")
+
+
+def _attribution_holds(
+    claim: AttributionClaim,
+    analyses_by_ply: dict[int, MoveAnalysis],
+    positions: Sequence[chess.Board],
+) -> bool:
+    """Согласуется ли атрибуция мотива/лучшего хода с `MoveAnalysis`."""
+    plies = [ply for ply in claim.plies if ply in analyses_by_ply]
+    if not plies:
+        return True  # ссылка вне выборки — не наказываем
+
+    if claim.kind == "motif":
+        if claim.motif_type not in _ATTRIBUTABLE_MOTIFS:
+            return True
+        if not any(analysis.motifs for analysis in analyses_by_ply.values()):
+            return True  # разметки нет (stub/усечённый анализ) — skip
+        return any(
+            motif.type == claim.motif_type
+            for ply in plies
+            for motif in analyses_by_ply[ply].motifs
+        )
+
+    san = claim.san or ""
+    verifiable = False
+    normalized = _normalize_san(san)
+    for ply in plies:
+        analysis = analyses_by_ply[ply]
+        if analysis.best_move_known:
+            verifiable = True
+            if _normalize_san(analysis.best_move_san) == normalized:
+                return True
+        if analysis.lines:
+            verifiable = True
+            before_index = ply - 1
+            if 0 <= before_index < len(positions):
+                try:
+                    move = positions[before_index].parse_san(san)
+                except ValueError:
+                    move = None
+                if (
+                    move is not None
+                    and analysis.lines[0].pv
+                    and move.uci() == analysis.lines[0].pv[0]
+                ):
+                    return True
+    if not verifiable:
+        return True  # нельзя ни подтвердить, ни опровергнуть
     return False
 
 

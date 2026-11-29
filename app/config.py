@@ -91,6 +91,12 @@ class Settings(BaseSettings):
                 "dev-плейсхолдеры запрещены"
             )
 
+        if self.auth_auto_verify_emails:
+            raise ValueError(
+                "AUTH_AUTO_VERIFY_EMAILS запрещён в production: "
+                "флаг предназначен только для E2E/CI"
+            )
+
         admin_key = (self.admin_api_key or "").strip()
         if admin_key and (
             admin_key.lower()
@@ -116,6 +122,9 @@ class Settings(BaseSettings):
     #: Тестовый seam (T-028): подмена get_current_user для старой сюиты.
     #: Работает ТОЛЬКО при APP_ENV=test; в dev/prod значение игнорируется.
     test_auth_bypass: bool = False
+    #: T-140: авто-подтверждение email при регистрации для real-backend E2E.
+    #: Разрешено только вне production (guard в `_validate_security_defaults`).
+    auth_auto_verify_emails: bool = False
 
     # PDF-экспорт комментария (T-107)
     #: Путь к TrueType-шрифту с кириллицей; по умолчанию ищется Arial/
@@ -141,6 +150,13 @@ class Settings(BaseSettings):
     #: T-139: отдельный секрет подписи. Пусто → используется jwt_secret с
     #: собственной солью (scope ``export:download`` всё равно изолирован).
     export_link_secret: str | None = None
+    #: T-141: планировщик retention/агрегации (`python -m app.scheduler`).
+    #: dry-run — только считать, ничего не удалять (первый запуск).
+    scheduler_dry_run: bool = False
+    #: Webhook для алертов (Slack-совместимый `{"text": ...}`), пусто — выкл.
+    scheduler_alert_webhook_url: str | None = None
+    #: Healthchecks.io-совместимый URL: GET после успешной джобы.
+    scheduler_heartbeat_url: str | None = None
 
     # Email / верификация (KI-041)
     #: Публичный URL приложения (SPA) для ссылок в письмах: в dev — Vite

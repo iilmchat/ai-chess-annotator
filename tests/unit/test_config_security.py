@@ -36,6 +36,24 @@ def test_prod_rejects_default_jwt_secret() -> None:
         _settings(app_env="prod", jwt_secret="dev_secret_change_me")
 
 
+def test_prod_rejects_auto_verify_emails() -> None:
+    with pytest.raises(ValidationError, match="AUTH_AUTO_VERIFY_EMAILS"):
+        _settings(
+            app_env="prod",
+            jwt_secret=_GOOD_SECRET,
+            auth_auto_verify_emails=True,
+        )
+
+
+def test_test_env_allows_auto_verify_emails() -> None:
+    cfg = Settings(
+        _env_file=None,
+        app_env="test",
+        auth_auto_verify_emails=True,
+    )
+    assert cfg.auth_auto_verify_emails is True
+
+
 def test_prod_rejects_placeholder_jwt_secret() -> None:
     with pytest.raises(ValidationError, match="JWT_SECRET"):
         _settings(

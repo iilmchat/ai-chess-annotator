@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "frozen_at": "2026-11-29",
+  "description": "Размеченные позиции для precision/recall hanging_piece и fork. Семантика detect_motifs(fen): мотивы стороны, которая ходит в FEN; hanging_piece — фигура соперника, которую можно выиграть; fork — >=2 цели, хотя бы одна выигрывается. Другие типы игнорируются бенчмарком.",
+  "cases": [
+    {
+      "id": "fork_two_rooks",
+      "fen": "k7/1r1r4/8/2N5/8/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "tests/unit/test_motifs.py:81",
+      "expected": ["fork", "hanging_piece"]
+    },
+    {
+      "id": "fork_two_rooks_mirror",
+      "fen": "4k3/8/8/8/2n5/8/1R1R4/K7 b - - 0 1",
+      "phase": "endgame",
+      "source": "mirror of fork_two_rooks",
+      "expected": ["fork", "hanging_piece"]
+    },
+    {
+      "id": "hanging_knight",
+      "fen": "4k3/8/3n4/8/4N3/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "tests/unit/test_motif_see.py:15",
+      "expected": ["hanging_piece"]
+    },
+    {
+      "id": "hanging_knight_mirror",
+      "fen": "4k3/8/8/4n3/8/3N4/8/4K3 b - - 0 1",
+      "phase": "endgame",
+      "source": "mirror of hanging_knight",
+      "expected": ["hanging_piece"]
+    },
+    {
+      "id": "hanging_queen",
+      "fen": "4k3/8/4p3/3q4/2P5/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "tests/unit/test_motif_see.py:20",
+      "expected": ["hanging_piece"]
+    },
+    {
+      "id": "hanging_queen_mirror",
+      "fen": "4k3/8/8/2p5/3Q4/4P3/8/4K3 b - - 0 1",
+      "phase": "endgame",
+      "source": "mirror of hanging_queen",
+      "expected": ["hanging_piece"]
+    },
+    {
+      "id": "hanging_rook",
+      "fen": "4k3/8/8/8/8/8/4r3/4R1K1 w - - 0 1",
+      "phase": "endgame",
+      "source": "constructed: rook e2 attacked and undefended",
+      "expected": ["hanging_piece"]
+    },
+    {
+      "id": "hanging_bishop",
+      "fen": "4k3/8/8/3b4/2P5/8/8/4K3 w - - 0 1",
+      "phase": "middlegame",
+      "source": "constructed: bishop d5 attacked by pawn c4",
+      "expected": ["hanging_piece"]
+    },
+    {
+      "id": "defended_bishop_hanging",
+      "fen": "4k3/2p5/8/3b4/2P5/8/3B4/4K3 w - - 0 1",
+      "phase": "middlegame",
+      "source": "constructed: bishop d5 attacked by pawn, no equal defender",
+      "expected": ["hanging_piece"]
+    },
+    {
+      "id": "two_bishops_fork",
+      "fen": "4k3/1b1b4/8/2N5/8/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "constructed: knight c5 forks bishops b7/d7",
+      "expected": ["fork", "hanging_piece"]
+    },
+    {
+      "id": "defended_knight",
+      "fen": "4k3/2p5/3n4/8/4N3/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "tests/unit/test_motif_see.py:17",
+      "expected": []
+    },
+    {
+      "id": "defended_knight_mirror",
+      "fen": "4k3/8/8/4n3/8/3N4/2P5/4K3 b - - 0 1",
+      "phase": "endgame",
+      "source": "mirror of defended_knight",
+      "expected": []
+    },
+    {
+      "id": "defended_fork",
+      "fen": "4k3/2p5/3n4/2p2N2/3n4/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "tests/unit/test_motif_see.py:26",
+      "expected": []
+    },
+    {
+      "id": "defended_fork_mirror",
+      "fen": "4k3/8/8/3N4/2P2n2/3N4/2P5/4K3 b - - 0 1",
+      "phase": "endgame",
+      "source": "mirror of defended_fork",
+      "expected": []
+    },
+    {
+      "id": "fork_two_pawns_not_valuable",
+      "fen": "4k3/1p1p4/8/2N5/8/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "constructed: fork of two pawns is not a material win",
+      "expected": []
+    },
+    {
+      "id": "pin_only",
+      "fen": "4k3/4r3/8/8/8/8/8/4RK2 w - - 0 1",
+      "phase": "middlegame",
+      "source": "tests/unit/test_motifs.py:92",
+      "expected": []
+    },
+    {
+      "id": "pin_only_mirror",
+      "fen": "4rk2/8/8/8/8/8/4R3/4K3 b - - 0 1",
+      "phase": "middlegame",
+      "source": "mirror of pin_only",
+      "expected": []
+    },
+    {
+      "id": "equal_rooks",
+      "fen": "4rk2/8/8/8/8/8/8/4R1K1 w - - 0 1",
+      "phase": "endgame",
+      "source": "tests/unit/test_motif_see.py:23",
+      "expected": []
+    },
+    {
+      "id": "equal_rooks_mirror",
+      "fen": "4r1k1/8/8/8/8/8/8/4RK2 b - - 0 1",
+      "phase": "endgame",
+      "source": "mirror of equal_rooks",
+      "expected": []
+    },
+    {
+      "id": "fork_two_rooks_knight_d6",
+      "fen": "2r1r2k/8/3N4/8/8/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "constructed: knight d6 forks rooks c8/e8",
+      "expected": ["fork", "hanging_piece"]
+    },
+    {
+      "id": "fork_two_rooks_knight_d6_mirror",
+      "fen": "4k3/8/8/8/8/3n4/8/2R1R2K b - - 0 1",
+      "phase": "endgame",
+      "source": "mirror of fork_two_rooks_knight_d6",
+      "expected": ["fork", "hanging_piece"]
+    },
+    {
+      "id": "fork_queen_rook",
+      "fen": "k7/1q1r4/8/2N5/8/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "constructed: knight c5 forks queen b7 and rook d7",
+      "expected": ["fork", "hanging_piece"]
+    },
+    {
+      "id": "fork_queen_rook_mirror",
+      "fen": "4k3/8/8/8/2n5/8/1Q1R4/K7 b - - 0 1",
+      "phase": "endgame",
+      "source": "mirror of fork_queen_rook",
+      "expected": ["fork", "hanging_piece"]
+    },
+    {
+      "id": "starting_position",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "phase": "opening",
+      "source": "chess.STARTING_FEN",
+      "expected": []
+    },
+    {
+      "id": "starting_position_black",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1",
+      "phase": "opening",
+      "source": "mirror of starting_position",
+      "expected": []
+    },
+    {
+      "id": "kings_only",
+      "fen": "4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+      "phase": "endgame",
+      "source": "constructed: no material, no motifs",
+      "expected": []
+    }
+  ]
+}

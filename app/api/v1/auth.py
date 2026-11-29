@@ -364,7 +364,9 @@ async def register(
         level=Level.club,
         role=AdminRole.user,
         is_active=True,
-        is_verified=False,
+        # T-140: в E2E/CI (не prod) можно сразу подтвердить email, иначе
+        # analyze/commentary/history требуют ручного перехода по ссылке.
+        is_verified=settings.auth_auto_verify_emails,
         password_hash=password_hash,
     )
     session.add(user)
@@ -378,17 +380,18 @@ async def register(
             "Пользователь с таким email уже зарегистрирован"
         ) from None
     await session.refresh(user)
-    token = create_email_verification_token(user, settings)
-    try:
-        await sender.send(
-            verification_message(settings, to=user.email, token=token)
-        )
-    except Exception as exc:  # письмо не должно отменять регистрацию
-        logger.warning(
-            "email_verification_send_failed",
-            user_id=user.id,
-            error=str(exc),
-        )
+    if not settings.auth_auto_verify_emails:
+        token = create_email_verification_token(user, settings)
+        try:
+            await sender.send(
+                verification_message(settings, to=user.email, token=token)
+            )
+        except Exception as exc:  # письмо не должно отменять регистрацию
+            logger.warning(
+                "email_verification_send_failed",
+                user_id=user.id,
+                error=str(exc),
+            )
     return _to_profile(user)
 
 
