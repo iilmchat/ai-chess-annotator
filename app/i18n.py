@@ -101,6 +101,10 @@ ERROR_MESSAGES: Final[dict[str, dict[str, str]]] = {
         "ru": "Слишком много запросов: попробуйте позже",
         "en": "Too many requests. Please try again later.",
     },
+    "export_link_invalid": {
+        "ru": "Ссылка на экспорт недействительна или истекла",
+        "en": "The export link is invalid or has expired.",
+    },
 }
 
 

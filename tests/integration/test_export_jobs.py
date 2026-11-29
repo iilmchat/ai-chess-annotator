@@ -457,8 +457,8 @@ def test_create_job_runs_and_downloads(
     assert status.status_code == 200
     payload = status.json()
     assert payload["status"] == "done"
-    assert payload["download_url"].endswith(
-        f"/v1/admin/exports/jobs/{job_id}/download"
+    assert payload["download_url"].startswith(
+        f"/v1/admin/exports/jobs/{job_id}/download?token="
     )
     assert payload["sha256"] == job.sha256
 

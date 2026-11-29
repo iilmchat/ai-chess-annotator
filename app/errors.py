@@ -29,6 +29,7 @@ __all__ = [
     "EngineTimeoutError",
     "ExportJobFileMissingError",
     "ExportJobNotReadyError",
+    "ExportLinkInvalidError",
     "ExportQueueUnavailableError",
     "ForbiddenError",
     "InvalidFenError",
@@ -263,3 +264,10 @@ class ExportQueueUnavailableError(AppError):
 
     code = "export_queue_unavailable"
     http_status = 503
+
+
+class ExportLinkInvalidError(AppError):
+    """Подпись, TTL или scope ссылки на экспорт недействительны (T-139)."""
+
+    code = "export_link_invalid"
+    http_status = 401

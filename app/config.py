@@ -135,6 +135,12 @@ class Settings(BaseSettings):
     #: KI-054: сколько дней хранить `export_jobs` и готовые JSONL в
     #: `EXPORT_DIR`. Используется `scripts/prune_export_jobs.py` (cron).
     export_retention_days: int = 7
+    #: T-139/KI-057: TTL подписанной ссылки на скачивание экспорта, минуты.
+    #: Короткий срок — ссылка не должна жить дольше самой сессии пользователя.
+    export_link_ttl_min: int = 15
+    #: T-139: отдельный секрет подписи. Пусто → используется jwt_secret с
+    #: собственной солью (scope ``export:download`` всё равно изолирован).
+    export_link_secret: str | None = None
 
     # Email / верификация (KI-041)
     #: Публичный URL приложения (SPA) для ссылок в письмах: в dev — Vite

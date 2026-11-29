@@ -22,18 +22,34 @@ middleware и этот эндпоинт всегда считают один и 
 
 from __future__ import annotations
 
-from typing import cast
+import time
+from datetime import UTC, datetime
+from typing import Annotated, cast
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit import append_audit
+from app.auth.deps import get_current_user
 from app.config import Settings, get_settings
+from app.dataset.jobs import export_directory
+from app.db.models import User
+from app.db.session import get_session
+from app.errors import ExportLinkInvalidError
 from app.finops import (
     TierName,
     TokenBudgetStatus,
     next_utc_midnight,
     request_identity,
     usage_daily_tokens,
+)
+from app.gdpr import build_user_export, delete_user_data
+from app.signed_exports import (
+    EXPORT_LINK_SCOPE,
+    sign_export_link,
+    verify_export_link,
 )
 
 router = APIRouter(tags=["users"])
@@ -111,4 +127,110 @@ async def my_usage(request: Request) -> UsageResponse:
         remaining_tokens=max(0, limit - used),
         reset_at=reset_at,
         enabled=True,
+    )
+
+
+class DeleteAccountResponse(BaseModel):
+    """Подтверждение GDPR-удаления (T-139)."""
+
+    deleted: bool
+    user_id: int
+    deleted_at: datetime
+
+
+class UserExportResponse(BaseModel):
+    """Подписанная ссылка на архив данных пользователя (T-139)."""
+
+    download_url: str
+    expires_at: datetime
+    scope: str
+    rows: int = Field(ge=0)
+    sha256: str
+
+
+@router.delete("/users/me", response_model=DeleteAccountResponse)
+async def delete_me(
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> DeleteAccountResponse:
+    """GDPR: удалить аккаунт и все связанные данные.
+
+    Владелец берётся только из JWT: ``user_id`` из пути/тела не принимается.
+    Удаление и аудит — в одной транзакции (``delete_user_data`` коммитит).
+    Верификация email не требуется: она не должна мешать забрать/удалить
+    свои данные.
+    """
+    uid = int(user.id)
+    await delete_user_data(session, user=user)
+    return DeleteAccountResponse(
+        deleted=True, user_id=uid, deleted_at=datetime.now(UTC)
+    )
+
+
+@router.get("/users/me/export", response_model=UserExportResponse)
+async def export_me(
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> UserExportResponse:
+    """GDPR: собрать архив и вернуть подписанную ссылку с коротким TTL."""
+    signed_at = time.time()
+    path, meta = await build_user_export(session, user=user, settings=settings)
+    download_url = sign_export_link(
+        kind="gdpr", resource=path.name, settings=settings, now=signed_at
+    )
+    await append_audit(
+        session,
+        actor=f"user:{user.id}",
+        action="user.export",
+        target_id=str(user.id),
+        details={
+            "file": path.name,
+            "rows": meta["total"],
+            "sha256": meta["sha256"],
+        },
+    )
+    await session.commit()
+    return UserExportResponse(
+        download_url=download_url,
+        expires_at=datetime.fromtimestamp(
+            signed_at + max(1, settings.export_link_ttl_min) * 60, UTC
+        ),
+        scope=EXPORT_LINK_SCOPE,
+        rows=int(meta["total"]),
+        sha256=str(meta["sha256"]),
+    )
+
+
+@router.get("/users/me/export/download")
+async def download_user_export(
+    token: Annotated[str, Query(min_length=1, description="Подписанная ссылка")],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> FileResponse:
+    """Скачать GDPR-архив по подписанной ссылке — без Bearer/cookie.
+
+    Ссылка несёт отдельный scope ``export:download`` и TTL; подмена имени
+    файла, чужой scope или просрочка дают 401 ``export_link_invalid``.
+    """
+    claims = verify_export_link(token, settings=settings, expected_kind="gdpr")
+    user_id = claims.user_id  # проверяет формат имени файла
+    root = export_directory(settings)
+    path = (root / claims.resource).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ExportLinkInvalidError("Файл экспорта не найден")
+
+    await append_audit(
+        session,
+        actor="link:export",
+        action="user.export.download",
+        target_id=str(user_id),
+        details={"file": claims.resource},
+    )
+    await session.commit()
+    return FileResponse(
+        path,
+        media_type="application/zip",
+        filename=f"user-data-{user_id}.zip",
+        headers={"Cache-Control": "no-store"},
     )

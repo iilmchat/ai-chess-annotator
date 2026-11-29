@@ -265,6 +265,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # T-083: не даём спамить созданием Stripe-сессий.
             ("POST", f"{cfg.api_prefix}/billing/create-checkout-session"),
             ("POST", f"{cfg.api_prefix}/billing/create-portal-session"),
+            # T-139: GDPR-операции и публичные скачивания по подписанной ссылке.
+            ("DELETE", f"{cfg.api_prefix}/users/me"),
+            ("GET", f"{cfg.api_prefix}/users/me/export"),
+            ("GET", f"{cfg.api_prefix}/users/me/export/download"),
         ],
     )
     app.add_middleware(

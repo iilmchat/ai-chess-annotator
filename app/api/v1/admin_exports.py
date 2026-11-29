@@ -65,10 +65,12 @@ from app.errors import (
     AuthError,
     ExportJobFileMissingError,
     ExportJobNotReadyError,
+    ExportLinkInvalidError,
     ExportQueueUnavailableError,
     ForbiddenError,
     NotFoundError,
 )
+from app.signed_exports import sign_export_link, verify_export_link
 
 __all__ = ["router"]
 
@@ -153,6 +155,29 @@ async def _require_export_actor(
     return actor.name
 
 
+async def _optional_export_actor(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    token: Annotated[str | None, Query(description="Подписанная ссылка")] = None,
+) -> str | None:
+    """Актор для download: подписанная ссылка ИЛИ JWT/cookie админки.
+
+    При наличии ``token`` его подпись проверяется обязательно (не «тихий»
+    fallback на JWT): чужой job_id, чужой scope и просрочка → 401.
+    """
+    if token:
+        claims = verify_export_link(
+            token, settings=settings, expected_kind="dataset"
+        )
+        job_id = request.path_params.get("job_id")
+        if str(job_id) != claims.resource:
+            raise ExportLinkInvalidError("Ссылка выдана для другой джобы")
+        return f"link:{claims.resource}"
+    actor = await _authorize_export(request, session, settings)
+    return actor.name
+
+
 async def _require_export_writer(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
@@ -212,7 +237,11 @@ def _job_response(job: ExportJob, settings: Settings) -> ExportJobResponse:
         sha256=job.sha256,
         error=job.error,
         download_url=(
-            f"{settings.api_prefix}/admin/exports/jobs/{job.id}/download"
+            # KI-057: ссылка подписана, с коротким TTL и scope export:download.
+            # Старый JWT/cookie-путь остаётся рабочим для совместимости.
+            sign_export_link(
+                kind="dataset", resource=str(job.id), settings=settings
+            )
             if done
             else None
         ),
@@ -384,7 +413,7 @@ async def get_export_job_endpoint(
 @router.get("/jobs/{job_id}/download")
 async def download_export_job(
     job_id: Annotated[int, Path(gt=0, description="ID джобы экспорта")],
-    _actor: Annotated[str, Depends(_require_export_actor)],
+    actor: Annotated[str | None, Depends(_optional_export_actor)],
     session: Annotated[AsyncSession, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> FileResponse:
@@ -414,6 +443,7 @@ async def download_export_job(
     logger.info(
         "dataset_export_job_download",
         job_id=job.id,
+        actor=actor,
         rows=job.rows_exported,
         size=job.file_size,
     )
