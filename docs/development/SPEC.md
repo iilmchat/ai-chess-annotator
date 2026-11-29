@@ -297,7 +297,8 @@ multipv)` — уникальный ключ кэша движка + `engine_cach
 | `POST` | `/v1/ingest` | Загрузка аннотированных партий в RAG (админ). |
 | `GET` | `/v1/health` | Healthcheck движка, БД, LLM. |
 | `DELETE` | `/v1/users/me` | GDPR: удаление аккаунта и всех данных пользователя (партии, ходы, мотивы, комментарии, правки, аудит); только владелец (T-139). |
-| `GET` | `/v1/users/me/export` | GDPR: экспорт данных пользователя — возвращает подписанную ссылку с коротким TTL и отдельным scope на скачивание архива (T-139/KI-057). |
+| `GET` | `/v1/users/me/export` | GDPR: экспорт данных пользователя — собирает ZIP в `EXPORT_DIR` и возвращает подписанную ссылку с коротким TTL и отдельным scope (T-139/KI-057). |
+| `GET` | `/v1/users/me/export/download?token=...` | GDPR: скачивание архива по подписанной ссылке, **без JWT/cookie**; TTL `EXPORT_LINK_TTL_MIN` (15 мин), scope `export:download`, подмена/просрочка → 401 `export_link_invalid`. |
 
 **Аутентификация:** JWT (`POST /auth/register|login|refresh|logout`,
 `GET /auth/me`; access 15 мин + refresh 7 дней; заголовок
@@ -342,11 +343,16 @@ success/cancel/return URL; клиент не может подменить redir
 `STRIPE_SECRET_KEY`/`STRIPE_PRICE_ID` billing-эндпоинты отвечают 503
 `billing_not_configured`, приложение работает.
 
-**GDPR (T-139, RULES §7.3):** `DELETE /v1/users/me` удаляет аккаунт и связанные
-данные (games/moves/motifs/commentaries/edits/usage/llm_calls) с записью в
-аудит; `GET /v1/users/me/export` возвращает подписанную ссылку с коротким TTL и
-отдельным scope на скачивание архива (KI-057). Оба эндпоинта требуют JWT и
-доступны только владельцу данных; детали и порядок работ — `TODO.md` T-139.
+**GDPR (T-139, RULES §7.3, реализовано в итерации 67):** `DELETE /v1/users/me`
+удаляет аккаунт и связанные данные (games/moves/motifs/commentaries/edits/
+usage/llm_calls) явными `DELETE` в одной транзакции (FK `SET NULL` не оставляет
+«бесхозных» строк) и пишет `user.delete` в аудит до удаления пользователя;
+`GET /v1/users/me/export` собирает ZIP (profile/games/moves/motifs/
+commentaries/edits/llm_calls/usage_daily/manifest) и возвращает подписанную
+ссылку с TTL 15 минут и scope `export:download`; `GET /v1/users/me/export/
+download` отдаёт архив без JWT. С той же подписью выдаётся `download_url`
+админских `export_jobs` (KI-057). Оба эндпоинта создания/удаления требуют JWT
+и доступны только владельцу; владелец берётся из токена, не из пути/тела.
 
 ---
 

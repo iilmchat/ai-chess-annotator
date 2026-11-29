@@ -8,6 +8,15 @@
 
 ### Added
 
+- **GDPR-эндпоинты и подписанные ссылки на экспорт (T-139, KI-062/KI-057, итерация 67):**
+  `DELETE /v1/users/me` удаляет аккаунт со всеми связанными данными (явные
+  `DELETE` вместо каскада `SET NULL`) и пишет `user.delete` в аудит в той же
+  транзакции; `GET /v1/users/me/export` собирает ZIP и возвращает ссылку с TTL
+  15 минут и отдельным scope `export:download`; `GET /v1/users/me/export/download`
+  скачивает архив без Bearer. `app/signed_exports.py` — отдельная соль/секрет
+  подписи (не access-токен), подмена ресурса или чужой scope → 401
+  `export_link_invalid`. Та же подпись выдаётся в `download_url` админских
+  джоб (KI-057 закрыт). 10 новых тестов (5 unit, 5 integration).
 - **Активация `retrieval_cache` для RAG (T-018, итерация 66):**
   новый слой `app/rag/cache.py` хранит `top_k_ids` по SHA256 канонического
   FEN (без номера хода) с TTL `RETRIEVAL_CACHE_TTL_DAYS=30` и best-effort

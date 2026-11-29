@@ -1467,7 +1467,7 @@ T-032b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-недел
 T-029b и T-033b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-недель))
 — Prompt Registry v2 с rollback и Guardrails v2.
 
-### [ ] T-139. GDPR-эндпоинты и подписанные URL экспортов (KI-057)
+### [x] T-139. GDPR-эндпоинты и подписанные URL экспортов (KI-057, итерация 67)
 - **Зависит от:** T-041, T-028b, T-045
 - **Что:** `DELETE /v1/users/me` — удаление аккаунта и всех связанных данных
   (games/moves/motifs/commentaries/edits/usage/llm_calls) с записью в аудит;
@@ -1479,6 +1479,14 @@ T-029b и T-033b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-
   протухает и не принимается с чужим scope); запись удаления в аудит;
   `ruff`/`mypy`/`pytest` зелёные; KI-057 обновлён; отчёт §2.18.
 - **Оценка:** 3
+- **Статус итерации 67:** оба эндпоинта реализованы (`app/gdpr.py`,
+  `app/signed_exports.py`, `app/api/v1/users.py`); `DELETE` удаляет данные
+  явно (FK `SET NULL` не оставляет «бесхозных» строк) и пишет аудит в той же
+  транзакции; экспорт — ZIP в `EXPORT_DIR` + подписанная ссылка с TTL 15 мин
+  и scope `export:download`; та же подпись выдаётся в `download_url` админских
+  джоб (KI-057 закрыт). 10 новых тестов (5 unit + 5 integration), 1497 passed.
+  Ссылка не принимается с чужим scope/просрочкой → 401 `export_link_invalid`.
+  Отчёт — `reports/v1.5.0/ITERATION-67.md`.
 
 ### [ ] T-140. Real-Backend E2E в CI со Stub-LLM (KI-040)
 - **Зависит от:** T-036b, T-040, T-005

@@ -4109,3 +4109,59 @@ v4 — LoRA/PEFT на **489 чистых записях DeepSeek**, экспор
   узле, повторить eval на 30–50 партиях (T-024).
 - Redis hot-слой и метрики hit rate (остаток T-032b).
 - KI-060: CJK-дрейф у источника, расширение диапазона детектора.
+
+---
+
+## Итерация 67 — GDPR Compliance & Signed Exports (T-139, KI-062/KI-057)
+
+**Дата:** 2026-11-29
+**Статус:** ✅ завершена — SPEC↔код согласованы, подписанные ссылки работают,
+отчёт по RULES §2.18 (7 разделов).
+**Ветка:** `iter/67-gdpr-compliance` (от `main` @ `abd1766`).
+**Коммиты:** `dffe014` (аудит + KI), `42fc3c2` (код/тесты), docs-коммит.
+**Отчёты:** `reports/v1.5.0/ITERATION-67.md`,
+`reports/v1.5.0/AUDIT-BEST-PRACTICES.md`,
+`reports/iteration-67/STEP-01_AUDIT_KI.md`,
+`reports/iteration-67/STEP-02_T139_IMPLEMENTATION.md`.
+
+### Что сделано
+
+- [x] **Аудит best practices и реестр.** Сохранён
+  `reports/v1.5.0/AUDIT-BEST-PRACTICES.md`; зарегистрированы KI-062…KI-074
+  (1 Critical, 11 High, 1 Med) по решению Владельца.
+- [x] **T-139 (GDPR).** `DELETE /v1/users/me` — явное удаление всех связанных
+  строк (games/moves/motifs/commentaries/edits/llm_calls/usage_daily) в одной
+  транзакции с аудитом `user.delete` до удаления пользователя; владелец — только
+  из JWT. `GET /v1/users/me/export` — ZIP в `EXPORT_DIR` + подписанная ссылка;
+  `GET /v1/users/me/export/download` — скачивание без Bearer.
+- [x] **KI-057 (подписанные URL).** `app/signed_exports.py`: `itsdangerous`,
+  отдельная соль/секрет, TTL `EXPORT_LINK_TTL_MIN=15`, scope `export:download`,
+  проверка ресурса и времени. Подпись выдаётся и в админском `download_url`;
+  старый JWT/cookie-маршрут сохранён.
+- [x] **Документация.** SPEC §5 (контракт + download), TODO T-139 → `[x]`,
+  KNOWN_ISSUES (KI-057/KI-062 → Closed, счётчики), CHANGELOG `[Unreleased]`,
+  README (статус/счётчики).
+
+### Что не сделано и почему
+
+- KI-063…KI-074 остаются открытыми — это отдельные задачи последующих
+  итераций 68/69 (SafeHttpClient, XFF, prod-секреты, live/ready, формат ошибок,
+  идемпотентность, JSON-логи, coverage gate, Zod, a11y, timeouts).
+- T-104b остаётся `[~]`: 3.20/10 < 7/10, LM Link offline — требуется решение
+  Владельца по качеству (блокер по RULES §1/§9).
+- Партиционирование `llm_calls` (KI-052), реальный SMTP/Stripe (KI-056/KI-059)
+  и живой деплой VPS (T-123) — вне рамок итерации.
+
+### Метрики
+
+- **Backend-тесты:** **1497 passed, 17 skipped, 1 xfailed, 6 warnings**
+  (138.16 с, exit 0; +10 новых тестов T-139).
+- **ruff:** `All checks passed!`; **mypy:** `Success: no issues found in
+  94 source files`; **alembic:** миграций нет (схема не менялась).
+- **Frontend:** не трогался; typecheck/build зелёные в итерации 66.
+
+### Что дальше
+
+- Итерация 68 — API Reliability: KI-066/067/068 + T-137 + KI-069/070.
+- Итерация 69 — Frontend Resilience & A11y: KI-071/072/073.
+- Затем T-135/T-136, T-140, T-141, T-123.

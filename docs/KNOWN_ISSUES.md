@@ -75,12 +75,12 @@
 | KI-054 | **Closed** | Low | admin, api | Нет retention `EXPORT_DIR`/`export_jobs` и подписанных ссылок на скачивание. **Закрыт в итерации 33 (retention):** `scripts/prune_export_jobs.py` — батчевое удаление старых строк + файлов внутри `EXPORT_DIR`, `EXPORT_RETENTION_DAYS=7`, cron; signed URL вынесен в KI-057 |
 | KI-055 | **Closed** | Low | auth, security | Остаток KI-041: нет frontend-страниц verify/reset и auth-UX. **Закрыт в итерации 33:** `/verify-email`, `/forgot-password`, `/reset-password`, экран «Подтвердите email» в `AuthGate`, меню профиля с «Выйти со всех устройств», i18n RU/EN; остаток (SMTP/2FA/SSO/лимит по email/resend) — KI-056 |
 | KI-056 | Open | Low | auth, security | Auth hardening: реальный SMTP/SES, 2FA/TOTP, SSO, per-(email, IP) лимит попыток, resend-verification; frontend и logout-all закрыты в итерации 33 (KI-055) |
-| KI-057 | Open | Low | admin, api, security | Скачивание готовых экспортов только по JWT/cookie админки: нет подписанных URL с коротким TTL и отдельным scope; retention файлов закрыт в итерации 33 (KI-054) |
+| KI-057 | **Closed** | Low | admin, api, security | Скачивание готовых экспортов только по JWT/cookie админки: нет подписанных URL с коротким TTL и отдельным scope. **Закрыт в итерации 67 (T-139):** `app/signed_exports.py` (TTL 15 мин, scope `export:download`), `download_url` админ-джоб подписан, JWT/cookie-путь сохранён; пользовательский GDPR-экспорт качается по ссылке без Bearer |
 | KI-058 | **Closed** | Low | llm, web, docs | Английская локализация (T-106 + итерация 35): комментарии, чат, PDF-подписи и ошибки API на en; en-промпты файлами, факт-пакет русский, вычитки носителем не было. **Закрыт в итерации 35:** локализация расширена на PDF/чат/ошибки API; остатки зафиксированы в записи |
 | KI-059 | Open | Low | billing, stripe | Живой Stripe-флоу не проверен: нет ключей/аккаунта в этой среде. Контракт покрыт unit-тестами (мок SDK) и integration (реальная проверка HMAC-подписи, webhook меняет `users.tier`); checkout/portal возвращают URL только с реальными ключами |
 | KI-060 | Open (частично исправлен) | Med | llm, training, dataset | Языковой дрейф LoRA 7B (`qwen-7b-tokenizer`): в комментарии появляется китайский текст; средняя 3.33/10, переобучение на узком шумном golden-датасете. **Итерация 49:** CJK-детектор в `semantic.py` + retry/вырезание в сервисе, `build_gold_dataset_v2.py` (DeepSeek). **Итерация 52:** на v3-PGN (50 PGN-партий DeepSeek) — **0.00% CJK (0/3)**, средняя **3.67/10**. **Итерация 53:** буферизующий CJK-фильтр в SSE комментария (`CjkStreamBuffer`) — иероглифы не попадают в `delta`, legacy cache-hit очищается. **Итерация 57:** тот же фильтр вынесен в общий `app/streaming.py` и подключён в chat-SSE (`app/chat/streaming.py`); стриминговый остаток KI-060 закрыт. **Итерация 66:** v4-7B на RTX 3060 12 GB — **3.20/10** (baseline v3 3.60, Δ −0.40), **CJK 0/5 после пост-фильтра** (один ответ дал `commentary_cjk_stripped`). Остаётся Open: диапазон только U+4E00–9FFF, порог 7/10 и ориентир 4.40/10 не взяты |
 | KI-061 | **Closed** | Med | llm, dataset, training | Format mismatch: v2-FEN учился на упрощённом FEN-пакете, а инференс использует полный PGN-пакет → выдуманные ходы и путаница. **Закрыт в итерации 52:** v3-PGN обучен на 50 PGN-партиях DeepSeek в том же формате, что инференс; 3.67/10 (+1.00 к v2-FEN), галлюцинации снизились |
-| KI-062 | Open | **Critical** | api, docs, compliance | GDPR-эндпоинты (`DELETE /v1/users/me`, `GET /v1/users/me/export`) описаны в `SPEC.md:299-300,345-349` как реализованные, но в `app/api/v1/users.py:74` есть только `/usage`; T-139 открыт. Аудит 2026-11-29 |
+| KI-062 | **Closed** | **Critical** | api, docs, compliance | GDPR-эндпоинты (`DELETE /v1/users/me`, `GET /v1/users/me/export`) описаны в `SPEC.md:299-300,345-349` как реализованные, но в `app/api/v1/users.py:74` был только `/usage`. **Закрыт в итерации 67 (T-139):** оба эндпоинта + download по подписанной ссылке, 10 тестов, аудит удаления; SPEC↔код снова согласованы |
 | KI-063 | Open | High | llm, security | Нет единого `SafeHttpClient`: `httpx.AsyncClient` создаётся напрямую в `openai_client.py:391` и `rag/embedder.py:175`, без DNS-валидации/rebinding и allowlist (RULES §7.4) |
 | KI-064 | Open | High | api, audit, finops | `X-Forwarded-For`/`X-User-Id` безусловно доверяются в `audit.py:202-223` и `ratelimit.py:159-168`, тогда как FinOps учитывает `TRUST_FORWARDED_FOR` |
 | KI-065 | Open | High | auth, deploy | `AUTH_COOKIE_SECURE=false` по умолчанию (`config.py:41`) и не переопределён в prod; `POSTGRES_PASSWORD` дефолтится в `chess_dev_password` (compose:21,90) — нет fail-fast |
@@ -94,7 +94,7 @@
 | KI-073 | Open | High | web | Нет клиентских таймаутов/retry сетевых ошибок и компонентных тестов (`.test.tsx`, jsdom) |
 | KI-074 | Open | Med | docs | Дрейф версий/счётчиков: README (v1.2.0, итерация 65), PROMPT_CURRENT (итерация 24), ARCHITECTURE (v1.0.0), USER_GUIDE (v0.1.0), CHANGELOG без `[1.3.0]…[1.5.0]` |
 
-Всего: **74** (Open: 37, Closed: 37). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
+Всего: **74** (Open: 35, Closed: 39). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. **KI-057 и KI-062 закрыты в итерации 67 (T-139); KI-063…KI-074 остаются открытыми.** KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
 2 (T-007); KI-013, KI-014 — итерация 3 (T-008); KI-014 закрыт, KI-015…018 — итерация 4 (T-009); KI-018 закрыт, KI-019, KI-020 — итерация 5 (T-010/T-011); KI-020 закрыт, KI-021, KI-022 — итерация 6 (T-012/T-013); KI-022 закрыт, KI-023, KI-024 — итерация 7 (T-014/T-015); KI-025, KI-026 — итерация 9 (T-017); KI-027…029 — итерация 12 (T-021b/T-022); KI-008, KI-009, KI-024…028 закрыты, KI-030 — итерация 14 (T-023); KI-021 закрыт, KI-031, KI-032 — итерация 17 (T-029/T-031); KI-031/KI-032 закрыты, KI-033 — итерация 18 (T-033/T-035); KI-033 закрыт, KI-034 — итерация 19 (T-032); KI-035 — итерация 20 (T-036); KI-035 закрыт, KI-036…038 — итерация 24 (T-041); KI-030 (прогресс без обучения) и KI-039/KI-040 — итерация 25 (T-104/T-036b); KI-036, KI-037, KI-038, KI-039 закрыты, +KI-041…045 — итерация 26; **KI-043 и KI-045 закрыты, +KI-046…048 — итерация 27; KI-046, KI-047 и KI-051 закрыты, +KI-049, KI-050 — итерация 28; KI-048 закрыт (retention), +KI-052 — итерация 29; KI-050 закрыт, +KI-053 — итерация 31; KI-041 и KI-053 закрыты, +KI-054, KI-055 — итерация 32; KI-054 и KI-055 закрыты, +KI-056, KI-057 — итерация 33; +KI-058 — итерация 34 (T-106); KI-058 закрыт — итерация 35 (v1.0.0: PDF/чат/ошибки API на en); +KI-059 — итерация 40 (billing/Stripe live не проверен)**; **KI-030 закрыт — итерация 48 (LoRA 3B 2.87/10 и 7B 3.33/10 против zero-shot 4B 4.40/10; возврат к 4B, пересборка golden dataset с DeepSeek — T-104b); +KI-060 — итерация 48 (языковой дрейф LoRA 7B)**. **KI-060 частично исправлен — итерация 49 (CJK-детектор в `semantic.py`, retry/вырезание в сервисе, `build_gold_dataset_v2.py` с DeepSeek; полное закрытие — после переобучения 7B)**. **KI-061 восстановлен как Closed, KI-060 обновлён — итерация 52 (формат обучения = формат инференса; v3-PGN 3.67/10, CJK 0.00% (0/3); KI-061 закрыт, KI-060 остаётся Open)**. **Итерация 53: SSE-фильтр комментария (`CjkStreamBuffer`) — иероглифы не попадают в `delta`; KI-060 остаётся Open (chat-SSE, диапазон U+4E00–9FFF, v4 500+)**. **Итерация 57: тот же фильтр вынесен в общий `app/streaming.py` и подключён в chat-SSE (`app/chat/streaming.py`), legacy cache-hit очищается — стриминговый остаток KI-060 закрыт; KI-060 остаётся Open (переобучение 7B, диапазон U+4E00–9FFF, полный v4-eval 500+)**. **Итерация 65: KI-030 окончательно закрыт — v4 3B на 489 чистых записях дала 2.60/10 против 3.60/10 у 7B на шумных; для 7/10 нужны 7B+чистые данные и GPU 12+ ГБ VRAM.**
 
 ---
@@ -1756,7 +1756,7 @@ verification-письма.
 
 ---
 
-## KI-057 · Open · Low · admin, api, security
+## KI-057 · Closed · Low · admin, api, security
 
 **Симптом.** Готовый JSONL можно скачать только с JWT/cookie
 админки (`GET /v1/admin/exports/jobs/{id}/download`); внешней ссылки с
@@ -1771,6 +1771,12 @@ verification-письма.
 **План закрытия.** Подписанный URL (itsdangerous/JWT) с TTL и отдельным
 scope `export:download`, выдача в `ExportJobResponse.download_url` без
 Bearer; аудит скачивания сохранить.
+
+**Закрыт в итерации 67 (T-139).** `app/signed_exports.py`: `itsdangerous`
+с отдельной солью, `EXPORT_LINK_TTL_MIN=15`, scope `export:download`,
+проверка ресурса и подмены. `_job_response` выдаёт подписанный `download_url`;
+старый JWT/cookie-маршрут остался для совместимости. Интеграционный тест
+`test_dataset_download_accepts_signed_url` скачивает JSONL без Bearer.
 
 ---
 
@@ -2051,7 +2057,7 @@ FEN-пакете не видела истории партии и училась
 
 ---
 
-## KI-062 · Open · Critical · api, docs, compliance
+## KI-062 · Closed · Critical · api, docs, compliance
 
 **Симптом.** `SPEC.md:299-300,345-349` описывает `DELETE /v1/users/me` и
 `GET /v1/users/me/export` как работающие GDPR-эндпоинты; в коде
@@ -2059,10 +2065,17 @@ FEN-пакете не видела истории партии и училась
 **Причина.** T-139 («GDPR-эндпоинты и подписанные URL экспортов») остаётся `[ ]`;
 SPEC был обновлён вперёд реализации. Нарушение RULES §5.1 «источник истины — один».
 **Обход / текущее поведение.** Пользователь не может удалить аккаунт или запросить
-экспорт через API; dafür — только административные выгрузки `export_jobs`.
+экспорт через API; доступны только административные выгрузки `export_jobs`.
 **План закрытия.** Итерация 67, T-139: оба эндпоинта с изоляцией по владельцу,
 аудит удаления, подписанная ссылка с коротким TTL и отдельным scope. KI-057 закрывается
 вместе. Отчёт — `reports/v1.5.0/ITERATION-67.md`.
+
+**Закрыт в итерации 67 (T-139).** `DELETE /v1/users/me` удаляет все связанные
+строки явно (FK `SET NULL` обходится) и пишет `user.delete` в аудит в той же
+транзакции; `GET /v1/users/me/export` выдаёт ZIP + подписанную ссылку;
+`GET /users/me/export/download` качает архив без JWT. 10 новых тестов
+(5 unit + 5 integration), полная сюита — 1497 passed. SPEC §5 теперь
+соответствует коду.
 
 ---
 
