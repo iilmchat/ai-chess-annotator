@@ -520,7 +520,7 @@ class AnnotatedGameAdmin(_ReadOnlyModelView):
     # тащить вектор в UI.
     # starlette-admin принимает имена полей и сам конвертирует их в
     # BaseField; в аннотации базового класса стоит Sequence[BaseField].
-    fields = (  # type: ignore[assignment]
+    fields: Any = (
         "id",
         "source",
         "white",
@@ -540,7 +540,7 @@ class CommentaryAdmin(_ReadOnlyModelView):
 
     # Явный список без `game`/`edits`: связанные views в этой итерации не
     # регистрируются, а `RelationField` требует существующий key.
-    fields = (  # type: ignore[assignment]
+    fields: Any = (
         "id",
         "game_id",
         "level",
@@ -561,7 +561,7 @@ class CommentaryAdmin(_ReadOnlyModelView):
 class EditAdmin(_ReadOnlyModelView):
     """История ручных правок — датасет для дообучения."""
 
-    fields = (  # type: ignore[assignment]
+    fields: Any = (
         "id",
         "commentary_id",
         "original_text",
@@ -588,7 +588,7 @@ class PromptAdmin(ModelView):
     """
 
     page_size = 10
-    fields = (  # type: ignore[assignment]
+    fields: Any = (
         "id",
         "level",
         "content",
@@ -701,7 +701,7 @@ class LlmCallAdmin(_ReadOnlyModelView):
     """
 
     page_size = 25
-    fields = (  # type: ignore[assignment]
+    fields: Any = (
         "id",
         "trace_id",
         "span_id",
@@ -741,7 +741,7 @@ class LlmCallAdmin(_ReadOnlyModelView):
 
 class LlmEvaluationAdmin(_ReadOnlyModelView):
     """Таблица LLM-as-judge: модель, уровень, три шкалы (T-039)."""
-    fields = (  # type: ignore[assignment]
+    fields: Any = (
         "id",
         "model",
         "level",
@@ -780,7 +780,7 @@ class ExportJobAdmin(_ReadOnlyModelView):
     """
 
     menu_label = "Фоновые выгрузки"
-    fields = (  # type: ignore[assignment]
+    fields: Any = (
         "id",
         EnumField("status", enum=ExportJobStatus),
         "actor",
@@ -803,7 +803,7 @@ class ExportJobAdmin(_ReadOnlyModelView):
 class AuditLogAdmin(_ReadOnlyModelView):
     """Read-only журнал аудита (T-035)."""
 
-    fields = (  # type: ignore[assignment]
+    fields: Any = (
         "id",
         "timestamp",
         "actor",
@@ -959,3 +959,5 @@ def create_admin(settings: Settings) -> Admin:
     )
     admin.add_view(AuditVerifyView())
     return admin
+
+
