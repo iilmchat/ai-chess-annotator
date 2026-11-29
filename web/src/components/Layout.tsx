@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router-dom";
 
@@ -10,6 +10,14 @@ export function Layout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
 
+  // KI-072: `lang` документа должен следовать за языком интерфейса,
+  // иначе скринридер читает английский текст русской фонетикой.
+  useEffect(() => {
+    document.documentElement.lang = i18n.language.startsWith("en")
+      ? "en"
+      : "ru";
+  }, [i18n.language]);
+
   function changeLanguage(language: string) {
     void i18n.changeLanguage(language);
     if (typeof window !== "undefined") {
@@ -19,6 +27,9 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main-content">
+        {t("nav.skipToContent")}
+      </a>
       <header className="topbar">
         <div>
           <Link to="/" className="brand">
@@ -45,7 +56,11 @@ export function Layout({ children }: { children: ReactNode }) {
           )}
           {isAuthenticated ? <UsageBadge /> : null}
           <span className="badge">{t("app.badge")}</span>
-          <div className="lang-switch" role="group" aria-label="Language">
+          <div
+            className="lang-switch"
+            role="group"
+            aria-label={t("nav.language")}
+          >
             {(["ru", "en"] as const).map((language) => (
               <button
                 key={language}
@@ -64,7 +79,9 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {children}
+      <div id="main-content" tabIndex={-1}>
+        {children}
+      </div>
 
       <footer className="footer">
         <span>{t("app.footer")}</span>

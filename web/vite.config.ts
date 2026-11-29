@@ -77,9 +77,36 @@ export default defineConfig(({ mode }) => {
       },
     },
     test: {
+      // KI-073: компонентные тесты (.tsx) требуют DOM; jsdom не мешает
+      // существующим чистым unit-тестам.
+      environment: "jsdom",
+      setupFiles: ["./src/test/setup.ts"],
+      include: ["src/**/*.{test,spec}.{ts,tsx}"],
       // E2E Playwright-спеки (web/e2e/**) не должны запускаться в Vitest
       // (T-036b): у них другой раннер и нет jsdom-окружения.
       exclude: [...configDefaults.exclude, "e2e/**"],
+      clearMocks: true,
+      restoreMocks: true,
+      coverage: {
+        provider: "v8",
+        reporter: ["text", "html", "lcov"],
+        include: ["src/**/*.{ts,tsx}"],
+        exclude: [
+          "src/main.tsx",
+          "src/vite-env.d.ts",
+          "src/**/*.test.*",
+          "src/test/**",
+          "src/**/*.d.ts",
+        ],
+        // Фактический baseline после KI-073 — 43%; цель RULES §4.4 (60%)
+        // включается вместе с тестами страниц в KI-074.
+        thresholds: {
+          lines: 40,
+          functions: 40,
+          branches: 40,
+          statements: 40,
+        },
+      },
     },
   };
 });

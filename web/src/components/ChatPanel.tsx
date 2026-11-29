@@ -21,6 +21,7 @@ export function ChatPanel({ analysisId, level }: ChatPanelProps) {
   const key = conversationKey(analysisId, level);
   const messages = useChatStore((state) => state.messages[key]);
   const appendMessage = useChatStore((state) => state.append);
+  const setMessages = useChatStore((state) => state.setMessages);
   const clearMessages = useChatStore((state) => state.clear);
   const visibleMessages = messages ?? [];
   // T-072: чат отвечает с контекстом выбранного полухода.
@@ -64,6 +65,8 @@ export function ChatPanel({ analysisId, level }: ChatPanelProps) {
       role: message.role,
       content: message.text,
     }));
+    // KI-073: снимок до оптимистичной вставки — при ошибке откатываем.
+    const snapshot = visibleMessages;
     appendMessage(key, { role: "user", text: trimmed });
     setQuestion("");
     setStreamText("");
@@ -94,8 +97,12 @@ export function ChatPanel({ analysisId, level }: ChatPanelProps) {
       setStreamText("");
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === "AbortError") {
+        // Пользователь остановил генерацию — вопрос оставляем в истории.
         setError(t("chat.stopped"));
       } else {
+        // Оптимистичное сообщение откатываем: ответа не будет.
+        setMessages(key, snapshot);
+        setStreamText("");
         setError(errorMessage(cause, t("common.unknown")));
       }
     } finally {
@@ -109,7 +116,12 @@ export function ChatPanel({ analysisId, level }: ChatPanelProps) {
   }
 
   return (
-    <section className="panel" aria-label={t("chat.title")}>
+    <section
+      className="panel"
+      aria-label={t("chat.title")}
+      aria-busy={busy}
+      data-testid="chat-panel"
+    >
       <div className="panel__header">
         <div>
           <h2>{t("chat.title")}</h2>
@@ -139,7 +151,9 @@ export function ChatPanel({ analysisId, level }: ChatPanelProps) {
 
       {!analysisId ? <p className="empty">{t("chat.needAnalysis")}</p> : null}
 
-      <div className="chat" aria-live="polite">
+      {/* Посимвольный стрим не должен штормить скринридер: live-статус
+          вынесен в отдельный sr-only регион ниже. */}
+      <div className="chat" role="log">
         {visibleMessages.map((message, index) => (
           <div
             key={`${message.role}-${index}`}
@@ -164,7 +178,21 @@ export function ChatPanel({ analysisId, level }: ChatPanelProps) {
         <div ref={endRef} />
       </div>
 
-      {error ? <p className="error">{error}</p> : null}
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {busy
+          ? t("chat.thinking")
+          : error
+            ? error
+            : visibleMessages.length > 0
+              ? t("chat.ready")
+              : ""}
+      </p>
+
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       {analysisId && visibleMessages.length === 0 && !busy ? (
         <div className="suggestions">

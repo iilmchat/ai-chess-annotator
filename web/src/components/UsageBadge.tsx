@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { createCheckoutSession, getUsage } from "../api";
@@ -30,6 +36,9 @@ export function UsageBadge() {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const warned = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   const load = useCallback(() => {
     getUsage()
@@ -57,6 +66,57 @@ export function UsageBadge() {
       setOpen(true);
     }
   }, [usage]);
+
+  // KI-072: начальный фокус в диалоге и возврат фокуса после закрытия.
+  // Автофокус — на «Закрыть», а не на Stripe: Enter не должен уводить оплату.
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    lastFocusedRef.current =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+        ? document.activeElement
+        : triggerRef.current;
+    const frame = window.requestAnimationFrame(() => {
+      dialogRef.current
+        ?.querySelector<HTMLElement>("[data-autofocus]")
+        ?.focus();
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      lastFocusedRef.current?.focus();
+    };
+  }, [open]);
+
+  function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+      return;
+    }
+    if (event.key !== "Tab" || !dialogRef.current) {
+      return;
+    }
+    const focusable = Array.from(
+      dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    if (focusable.length === 0) {
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || !dialogRef.current.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   async function startCheckout() {
     if (checkoutLoading) {
@@ -97,6 +157,7 @@ export function UsageBadge() {
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         className={`usage-badge ${over ? "usage-badge--over" : ""}`}
         onClick={() => setOpen(true)}
@@ -113,13 +174,19 @@ export function UsageBadge() {
         <div
           className="modal-backdrop"
           role="presentation"
-          onClick={() => setOpen(false)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setOpen(false);
+            }
+          }}
         >
           <div
+            ref={dialogRef}
             className="modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="usage-modal-title"
+            onKeyDown={handleDialogKeyDown}
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="usage-modal-title">
@@ -162,6 +229,7 @@ export function UsageBadge() {
               <button
                 type="button"
                 className="button button--primary"
+                data-autofocus
                 onClick={() => setOpen(false)}
               >
                 {t("common.close")}

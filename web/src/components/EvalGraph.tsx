@@ -92,6 +92,38 @@ export function EvalGraph({ moves, selectedPly, onSelectPly }: EvalGraphProps) {
     onSelectPly(nearest.ply);
   };
 
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    let next: number | null = null;
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowUp":
+        next = Math.min(maxPly, selectedPly + 1);
+        break;
+      case "ArrowLeft":
+      case "ArrowDown":
+        next = Math.max(0, selectedPly - 1);
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = maxPly;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    onSelectPly(next);
+  };
+
+  const selectedMove = moves.find((move) => move.ply === selectedPly);
+  const valueText = selectedMove
+    ? `${movePrefix(selectedPly)} ${formatEval(
+        selectedMove.eval_cp,
+        selectedMove.mate,
+      )}`
+    : undefined;
+
   return (
     <section
       className="panel eval-graph"
@@ -107,6 +139,14 @@ export function EvalGraph({ moves, selectedPly, onSelectPly }: EvalGraphProps) {
         <div
           className="eval-graph__chart"
           onClick={handleChartClick}
+          onKeyDown={handleKeyDown}
+          tabIndex={0}
+          role="slider"
+          aria-label={t("analysis.graph.title")}
+          aria-valuemin={0}
+          aria-valuemax={maxPly}
+          aria-valuenow={selectedPly}
+          aria-valuetext={valueText}
           data-testid="eval-graph-plot"
         >
           <ResponsiveContainer width="100%" height={CHART_HEIGHT}>

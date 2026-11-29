@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { buildArrows } from "../lib/arrows";
@@ -157,8 +163,60 @@ export function AnalysisWorkspace({
     }
   }
 
+  const totalPlies = positions.length;
+
+  /**
+   * KI-072: глобальные стрелки/Home/End для навигации по партии.
+   * Игнорируем поля ввода, модификаторы и уже обработанные события, иначе
+   * стрелки сломают набор в чате/textarea и модалках.
+   */
+  function handleGlobalKeys(event: KeyboardEvent<HTMLElement>) {
+    if (
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    ) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    let next: number | null = null;
+    switch (event.key) {
+      case "ArrowLeft":
+        next = Math.max(0, selectedPly - 1);
+        break;
+      case "ArrowRight":
+        next = Math.min(totalPlies, selectedPly + 1);
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = totalPlies;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    onSelectPly(next);
+  }
+
   return (
-    <main className="layout">
+    <main
+      className="layout"
+      tabIndex={-1}
+      onKeyDown={handleGlobalKeys}
+      aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+    >
       <aside className="column column--left">
         {leftPanel}
         {busy && !analysis ? (
@@ -255,13 +313,26 @@ export function AnalysisWorkspace({
                 mate={selectedMove?.mate ?? null}
               />
               <div className="board-wrap">
-                <Board
-                  fen={boardFen}
-                  lastMove={boardLastMove}
-                  interactive={Boolean(analysis)}
-                  onPieceDrop={handlePieceDrop}
-                  arrows={arrows}
-                />
+                <div
+                  className="board-keyboard"
+                  tabIndex={0}
+                  role="group"
+                  aria-label={t("board.focusLabel")}
+                  aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+                >
+                  <Board
+                    fen={boardFen}
+                    lastMove={boardLastMove}
+                    interactive={Boolean(analysis)}
+                    onPieceDrop={handlePieceDrop}
+                    arrows={arrows}
+                  />
+                  <p className="sr-only" aria-live="polite">
+                    {selectedMove
+                      ? `${movePrefix(selectedPly)} ${selectedMove.san}`
+                      : ""}
+                  </p>
+                </div>
               </div>
             </div>
             <NavigationControls

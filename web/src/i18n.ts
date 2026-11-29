@@ -17,6 +17,8 @@ const resources = {
         label: "Навигация",
         home: "Анализ",
         history: "История",
+        skipToContent: "Перейти к содержимому",
+        language: "Язык интерфейса",
       },
       auth: {
         title: "Вход в ChessAnnotator",
@@ -272,6 +274,7 @@ const resources = {
         winning_capture: "Выигрывающее взятие",
       },
       board: {
+        focusLabel: "Доска. Стрелки — навигация по ходам",
         startTitle: "Начальная позиция",
         startHint:
           "Выберите ход в списке, чтобы увидеть оценку, лучший ход и мотивы.",
@@ -312,6 +315,7 @@ const resources = {
         level: "Уровень: {{level}}",
         needAnalysis: "Сначала разберите партию — чат отвечает по её анализу.",
         thinking: "Думаю…",
+        ready: "Ответ получен.",
         placeholder: "Спросите про ход или план…",
         disabledPlaceholder: "Сначала анализ",
         ask: "Спросить",
@@ -366,6 +370,8 @@ const resources = {
         label: "Navigation",
         home: "Analysis",
         history: "History",
+        skipToContent: "Skip to content",
+        language: "Interface language",
       },
       auth: {
         title: "Sign in to ChessAnnotator",
@@ -617,6 +623,7 @@ const resources = {
         winning_capture: "Winning capture",
       },
       board: {
+        focusLabel: "Board. Use arrow keys to navigate moves",
         startTitle: "Starting position",
         startHint: "Select a move to see its evaluation, best move and motifs.",
         best: "Best move",
@@ -654,6 +661,7 @@ const resources = {
         level: "Level: {{level}}",
         needAnalysis: "Analyze a game first — the chat answers from it.",
         thinking: "Thinking…",
+        ready: "Answer received.",
         placeholder: "Ask about a move or plan…",
         disabledPlaceholder: "Analyze first",
         ask: "Ask",

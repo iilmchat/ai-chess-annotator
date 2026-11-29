@@ -54,6 +54,65 @@ button:disabled {
   padding: 24px 24px 40px;
 }
 
+/* KI-072: skip-link, доступный только при фокусе. */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #04121f;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus-visible {
+  top: 8px;
+  outline: 2px solid #04121f;
+  outline-offset: 2px;
+}
+
+/* Визуально скрытый текст для live-регионов. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* KI-072: единый видимый focus-ring для интерактивных элементов. */
+.move:focus-visible,
+.button:focus-visible,
+.chip:focus-visible,
+.usage-badge:focus-visible,
+.lang-switch__button:focus-visible,
+.board-keyboard:focus-visible,
+.eval-graph__chart:focus-visible,
+.chat__form input:focus-visible,
+.moves__toggle input:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.65);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .topbar {
   display: flex;
   align-items: flex-start;

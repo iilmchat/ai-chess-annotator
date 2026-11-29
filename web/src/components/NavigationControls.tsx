@@ -36,6 +36,7 @@ export function NavigationControls({
         className="nav-controls__button"
         data-testid="nav-start"
         aria-label={t("analysis.nav.toStart")}
+        aria-keyshortcuts="Home"
         title={t("analysis.nav.toStart")}
         disabled={current <= 0}
         onClick={goTo(0)}
@@ -47,6 +48,7 @@ export function NavigationControls({
         className="nav-controls__button"
         data-testid="nav-prev"
         aria-label={t("analysis.nav.prev")}
+        aria-keyshortcuts="ArrowLeft"
         title={t("analysis.nav.prev")}
         disabled={current <= 0}
         onClick={goTo(current - 1)}
@@ -61,6 +63,7 @@ export function NavigationControls({
         className="nav-controls__button"
         data-testid="nav-next"
         aria-label={t("analysis.nav.next")}
+        aria-keyshortcuts="ArrowRight"
         title={t("analysis.nav.next")}
         disabled={current >= total}
         onClick={goTo(current + 1)}
@@ -72,6 +75,7 @@ export function NavigationControls({
         className="nav-controls__button"
         data-testid="nav-end"
         aria-label={t("analysis.nav.toEnd")}
+        aria-keyshortcuts="End"
         title={t("analysis.nav.toEnd")}
         disabled={current >= total}
         onClick={goTo(total)}
