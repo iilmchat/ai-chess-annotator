@@ -4216,7 +4216,57 @@ v4 — LoRA/PEFT на **489 чистых записях DeepSeek**, экспор
 
 ### Что дальше
 
-- Итерация 69 — Frontend Resilience & A11y: KI-071/072/073.
+- Итерация 69 — Frontend Resilience & A11y: KI-071/072/073. ✅ выполнена
 - Затем T-135/T-136 (AI fact-checking), T-140 (real-backend E2E), T-141, T-123.
 - Параллельно (по решению Владельца) — добучение v4-7B и повторный eval
   на 30–50 партиях; порог 7/10 пересматривается только после eval.
+
+---
+
+## Итерация 69 — Frontend Resilience & A11y (KI-071…KI-073)
+
+**Дата:** 2026-11-29
+**Статус:** ✅ завершена — Zod, таймауты/retry, клавиатура/фокус и компонентные
+тесты; отчёт по RULES §2.18.
+**Ветка:** `iter/69-frontend-resilience` (от `main` @ `22c5a2a`).
+**Коммиты:** `ac42a67` (зависимости), `1e942b4` (код/тесты), docs-коммит.
+
+### Что сделано
+
+- [x] **KI-071:** `web/src/schemas.ts` (Zod 4, `z.looseObject`), `requestJson`/
+  `requestVoid`, валидация SSE `meta/delta/done/error` и refresh; битый ответ →
+  `ApiError code=invalid_response`; лишние поля не теряются.
+- [x] **KI-072:** roving tabindex и Arrow/Home/End в `MoveList` и `EvalGraph`
+  (`role="slider"`), глобальные клавиши с игнором полей ввода, focusable-обёртка
+  доски + sr-only live; skip-link и `#main-content`, синхронизация `lang`;
+  focus trap/Escape/возврат фокуса в `UsageBadge`; стрелки/Home/End/Escape в
+  `ProfileMenu`; focus-ring, `.sr-only`, `prefers-reduced-motion`.
+- [x] **KI-073:** таймауты JSON 20 с, refresh 10 с, SSE connect 15 с / idle 60 с;
+  retry с backoff для GET/429/5xx (POST без явной опции не повторяется);
+  откат оптимистичного сообщения чата и `role="alert"`; jsdom + Testing Library,
+  6 компонентных тестов, `test:coverage` (baseline 43%).
+- [x] **Инфраструктура:** `@vitest/coverage-v8`, `test:unit`/`test:watch`/
+  `test:coverage`, `web/coverage/` в `.gitignore`.
+
+### Что не сделано и почему
+
+- Порог покрытия `web/src` 60% (RULES §4.4) не включён: текущий baseline 43%
+  после компонентных тестов; страницы пока не покрыты — это KI-074.
+- Axe/pa11y-тесты не добавлены (KI-074); клавиатура проверена компонентными
+  тестами, но не автоматическим a11y-сканером.
+- KI-063…KI-065 и KI-074 остаются открытыми; T-104b — добучение по решению
+  Владельца.
+
+### Метрики
+
+- **Frontend:** `pnpm typecheck` — 0; `pnpm build` — ✓ 11.92 s;
+  **154 passed** (19 файлов); `test:coverage` — 43.07% (порог 40%).
+- **E2E:** mocked Playwright — **68 passed** (desktop + mobile).
+- **Backend:** не трогался (1511 passed в итерации 68).
+
+### Что дальше
+
+- KI-074: синхронизация PROMPT_CURRENT/ARCHITECTURE/USER_GUIDE, coverage 60%,
+  axe-тесты, `X-Request-Id` в 429/503.
+- Затем T-135/T-136, T-140, T-141, T-123.
+- Параллельно — добучение v4-7B и повторный eval (T-104b).

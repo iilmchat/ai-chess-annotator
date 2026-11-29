@@ -8,6 +8,13 @@
 
 ### Added
 
+- **Frontend resilience и a11y (итерация 69, KI-071…KI-073):** Zod-схемы всех
+  JSON-ответов и SSE-событий (`web/src/schemas.ts`), `ApiError code=invalid_response`
+  вместо падения на битом ответе; таймауты JSON/refresh/SSE и retry с backoff для
+  GET/429/5xx; откат оптимистичного сообщения чата; клавиатурная навигация
+  (roving tabindex, Arrow/Home/End, slider графика), skip-link, focus trap/Escape
+  в модалке и меню, синхронизация `lang`, focus-ring и `prefers-reduced-motion`;
+  jsdom + Testing Library, 6 компонентных тестов и `test:coverage`.
 - **Надёжность API и budgets (итерация 68, KI-066…KI-070, T-137):** `/v1/live`
   и `/v1/ready` (503 при неготовых зависимостях; prod healthcheck переключён);
   единый формат ошибок `{"detail","code"}` для 422/404/405 с эхо `X-Request-Id`;

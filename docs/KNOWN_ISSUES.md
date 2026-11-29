@@ -89,12 +89,12 @@
 | KI-068 | **Closed** | High | api, billing | **Закрыт в итерации 68:** `IdempotencyMiddleware` (Redis SET NX EX, TTL 24 ч, subject + SHA256 ключа), `Idempotent-Replayed: true`; SSE-маршруты исключены |
 | KI-069 | **Closed** | High | observability | **Закрыт в итерации 68:** `app/logging_config.py` — `structlog` + `JSONRenderer`/`ProcessorFormatter`, уровень из `Settings.log_level`, `trace_id` из contextvars |
 | KI-070 | **Closed** | High | ci | **Закрыт в итерации 68:** `pytest --cov=app --cov-fail-under=80` + артефакт `coverage.xml`; фактическое покрытие 90% |
-| KI-071 | Open | High | web | Нет runtime-валидации ответов API: `JSON.parse(text) as T`, SSE `as unknown as` (`api.ts:174,619-626`); Zod отсутствует |
-| KI-072 | Open | High | web, a11y | Нет клавиатурной навигации по доске/ходам/графу и фокус-менеджмента в модалке/меню (WCAG 2.1.1/2.1.2, WAI-ARIA) |
-| KI-073 | Open | High | web | Нет клиентских таймаутов/retry сетевых ошибок и компонентных тестов (`.test.tsx`, jsdom) |
-| KI-074 | Open | Med | docs | Дрейф версий/счётчиков: README (v1.2.0, итерация 65), PROMPT_CURRENT (итерация 24), ARCHITECTURE (v1.0.0), USER_GUIDE (v0.1.0), CHANGELOG без `[1.3.0]…[1.5.0]` |
+| KI-071 | **Closed** | High | web | **Закрыт в итерации 69:** `web/src/schemas.ts` + `requestJson`/`requestVoid`; все JSON-ответы и SSE-события валидируются Zod, битый ответ → `ApiError code=invalid_response`; лишние поля сохраняются (`z.looseObject`) |
+| KI-072 | **Closed** | High | web, a11y | **Закрыт в итерации 69:** roving tabindex и стрелки в `MoveList`, slider-роль и стрелки в `EvalGraph`, глобальные Arrow/Home/End, skip-link, focus trap/Escape в модалке и меню, `lang` документа, focus-ring и `prefers-reduced-motion` |
+| KI-073 | **Closed** | High | web | **Закрыт в итерации 69:** таймауты JSON/refresh/SSE-connect/idle, retry с backoff для GET/429/5xx, откат оптимистичного сообщения чата; jsdom + Testing Library, 6 компонентных тестов, `test:coverage` (baseline 43%, цель 60 — KI-074) |
+| KI-074 | Open | Med | docs, web, ci | Дрейф версий: PROMPT_CURRENT (итерация 24), ARCHITECTURE (v1.0.0), USER_GUIDE (v0.1.0), CHANGELOG без `[1.3.0]…[1.5.0]`; coverage `web/src` 43% при цели 60%; нет axe-тестов; `X-Request-Id` не эхо в 429/503. README/счётчики синхронизированы в итерациях 68–69 |
 
-Всего: **74** (Open: 29, Closed: 45). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. **KI-057 и KI-062 закрыты в итерации 67 (T-139); KI-017 и KI-066…KI-070 закрыты в итерации 68; KI-063…KI-065 и KI-071…KI-074 остаются открытыми.** KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
+Всего: **74** (Open: 26, Closed: 48). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. **KI-057 и KI-062 закрыты в итерации 67 (T-139); KI-017 и KI-066…KI-070 — в итерации 68; KI-071…KI-073 — в итерации 69; открыты KI-063…KI-065 и KI-074.** KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
 2 (T-007); KI-013, KI-014 — итерация 3 (T-008); KI-014 закрыт, KI-015…018 — итерация 4 (T-009); KI-018 закрыт, KI-019, KI-020 — итерация 5 (T-010/T-011); KI-020 закрыт, KI-021, KI-022 — итерация 6 (T-012/T-013); KI-022 закрыт, KI-023, KI-024 — итерация 7 (T-014/T-015); KI-025, KI-026 — итерация 9 (T-017); KI-027…029 — итерация 12 (T-021b/T-022); KI-008, KI-009, KI-024…028 закрыты, KI-030 — итерация 14 (T-023); KI-021 закрыт, KI-031, KI-032 — итерация 17 (T-029/T-031); KI-031/KI-032 закрыты, KI-033 — итерация 18 (T-033/T-035); KI-033 закрыт, KI-034 — итерация 19 (T-032); KI-035 — итерация 20 (T-036); KI-035 закрыт, KI-036…038 — итерация 24 (T-041); KI-030 (прогресс без обучения) и KI-039/KI-040 — итерация 25 (T-104/T-036b); KI-036, KI-037, KI-038, KI-039 закрыты, +KI-041…045 — итерация 26; **KI-043 и KI-045 закрыты, +KI-046…048 — итерация 27; KI-046, KI-047 и KI-051 закрыты, +KI-049, KI-050 — итерация 28; KI-048 закрыт (retention), +KI-052 — итерация 29; KI-050 закрыт, +KI-053 — итерация 31; KI-041 и KI-053 закрыты, +KI-054, KI-055 — итерация 32; KI-054 и KI-055 закрыты, +KI-056, KI-057 — итерация 33; +KI-058 — итерация 34 (T-106); KI-058 закрыт — итерация 35 (v1.0.0: PDF/чат/ошибки API на en); +KI-059 — итерация 40 (billing/Stripe live не проверен)**; **KI-030 закрыт — итерация 48 (LoRA 3B 2.87/10 и 7B 3.33/10 против zero-shot 4B 4.40/10; возврат к 4B, пересборка golden dataset с DeepSeek — T-104b); +KI-060 — итерация 48 (языковой дрейф LoRA 7B)**. **KI-060 частично исправлен — итерация 49 (CJK-детектор в `semantic.py`, retry/вырезание в сервисе, `build_gold_dataset_v2.py` с DeepSeek; полное закрытие — после переобучения 7B)**. **KI-061 восстановлен как Closed, KI-060 обновлён — итерация 52 (формат обучения = формат инференса; v3-PGN 3.67/10, CJK 0.00% (0/3); KI-061 закрыт, KI-060 остаётся Open)**. **Итерация 53: SSE-фильтр комментария (`CjkStreamBuffer`) — иероглифы не попадают в `delta`; KI-060 остаётся Open (chat-SSE, диапазон U+4E00–9FFF, v4 500+)**. **Итерация 57: тот же фильтр вынесен в общий `app/streaming.py` и подключён в chat-SSE (`app/chat/streaming.py`), legacy cache-hit очищается — стриминговый остаток KI-060 закрыт; KI-060 остаётся Open (переобучение 7B, диапазон U+4E00–9FFF, полный v4-eval 500+)**. **Итерация 65: KI-030 окончательно закрыт — v4 3B на 489 чистых записях дала 2.60/10 против 3.60/10 у 7B на шумных; для 7/10 нужны 7B+чистые данные и GPU 12+ ГБ VRAM.**
 
 ---
@@ -2218,7 +2218,7 @@ SPEC был обновлён вперёд реализации. Нарушени
 
 ---
 
-## KI-071 · Open · High · web
+## KI-071 · Closed · High · web
 
 **Симптом.** `app.ts:174` — `JSON.parse(text) as T`; SSE-пейлоады `as unknown as`
 (`:619,626`); Zod отсутствует в `web/package.json`.
@@ -2227,9 +2227,14 @@ SPEC был обновлён вперёд реализации. Нарушени
 **Обход / текущее поведение.** Дрейф контракта приводит к падению рендера.
 **План закрытия.** Zod-схемы для всех response и SSE-событий, тесты на невалидный ответ.
 
+**Закрыт в итерации 69.** `web/src/schemas.ts` (Zod 4, `z.looseObject`), `requestJson`/
+`requestVoid` в `api.ts`, валидация `meta/delta/done/error` в SSE, `performRefresh`
+через схему. Битый JSON/схема → `ApiError code=invalid_response` (не `SyntaxError`);
+лишние поля бэкенда сохраняются. Тесты: `schemas.test.ts` (7), `api.validation.test.ts` (5).
+
 ---
 
-## KI-072 · Open · High · web, a11y
+## KI-072 · Closed · High · web, a11y
 
 **Симптом.** Ходы (`MoveList.tsx:47-67`), граф (`EvalGraph.tsx:55-111`) и доска
 (`Board.tsx:54-60`) доступны только мышью; `tabIndex`/`onKeyDown` — по одному
@@ -2240,9 +2245,17 @@ SPEC был обновлён вперёд реализации. Нарушени
 **План закрытия.** Клавиатурная навигация по доске/ходам, skip-link, focus trap и
 возврат фокуса, axe-тесты в Playwright.
 
+**Закрыт в итерации 69.** `MoveList` — roving tabindex + Arrow/Home/End; `EvalGraph` —
+`role="slider"` и те же клавиши; `AnalysisWorkspace` — глобальные клавиши (игнорируют
+input/textarea/select), focusable-обёртка доски и sr-only live-регион; `UsageBadge` —
+Escape, focus trap, начальный фокус на «Закрыть» и возврат; `ProfileMenu` — стрелки/
+Home/End/Escape; `Layout` — skip-link, `#main-content`, синхронизация `lang`; CSS —
+focus-ring, `.sr-only`, `prefers-reduced-motion`. Тесты: MoveList (2), UsageBadge (2),
+ProfileMenu (2). Axe-тесты остаются улучшением KI-074.
+
 ---
 
-## KI-073 · Open · High · web
+## KI-073 · Closed · High · web
 
 **Симптом.** `api.ts:58-83,544-574` не используют `AbortSignal.timeout`; повтор —
 только после 401; обрыв SSE не переподписывается. Компонентных тестов нет: все 13
@@ -2251,6 +2264,13 @@ Vitest-файлов — `.test.ts`, jsdom не настроен (`vite.config.ts
 **Обход / текущее поведение.** AbortController используется только для SSE при unmount.
 **План закрытия.** Таймауты, ограниченный retry с backoff, jsdom + тесты
 loading/error/stop/ARIA компонентов.
+
+**Закрыт в итерации 69.** JSON-таймаут 20 с, refresh 10 с, SSE connect 15 с и
+idle 60 с (`reader.cancel`); retry с экспоненциальным backoff только для GET/429/5xx
+(POST не повторяется без явной опции); `ChatPanel` откатывает оптимистичное
+сообщение при ошибке, `role="alert"` и sr-only live-статус. jsdom + Testing Library
+(`src/test/setup.ts`), 6 компонентных тестов, `test:coverage` (baseline 43%;
+цель 60 — KI-074). Тесты: `api.retry.test.ts` (4), `api.validation.test.ts` (5).
 
 ---
 
