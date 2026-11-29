@@ -13,11 +13,12 @@ import pytest
 import structlog
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
 from app.tracing import (
+    REQUEST_ID_HEADER,
     TraceContext,
     TraceMiddleware,
     current_request_id,
@@ -133,6 +134,24 @@ def test_request_id_header_is_propagated(client: TestClient) -> None:
     body = response.json()
     assert body["request_id"] == "req-abc-123"
     assert body["ctx_request"] == "req-abc-123"
+    # KI-074: корреляционный id эхо-возвращается клиенту.
+    assert response.headers[REQUEST_ID_HEADER] == "req-abc-123"
+
+
+def test_request_id_echoed_on_middleware_429() -> None:
+    """KI-074: 429 от middleware тоже несёт X-Request-Id."""
+
+    async def limited(_request: Request) -> PlainTextResponse:
+        return PlainTextResponse("limited", status_code=429)
+
+    app = Starlette(routes=[Route("/limited", limited)])
+    app.add_middleware(TraceMiddleware)
+    with TestClient(app) as client:
+        response = client.get(
+            "/limited", headers={REQUEST_ID_HEADER: "req-limit-1"}
+        )
+    assert response.status_code == 429
+    assert response.headers[REQUEST_ID_HEADER] == "req-limit-1"
 
 
 def test_request_id_is_truncated_to_column_width(client: TestClient) -> None:

@@ -193,6 +193,8 @@ const resources = {
       },
       analysis: {
         title: "Разбор партии",
+        leftColumn: "Ходы и сводка",
+        rightColumn: "Комментарий и чат",
         level: "Уровень: {{level}}",
         backToHistory: "К истории",
         missingId: "Не указан ID партии.",
@@ -542,6 +544,8 @@ const resources = {
       },
       analysis: {
         title: "Game analysis",
+        leftColumn: "Moves and summary",
+        rightColumn: "Commentary and chat",
         level: "Level: {{level}}",
         backToHistory: "Back to history",
         missingId: "Game id is missing.",

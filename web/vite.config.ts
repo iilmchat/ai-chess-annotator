@@ -98,13 +98,13 @@ export default defineConfig(({ mode }) => {
           "src/test/**",
           "src/**/*.d.ts",
         ],
-        // Фактический baseline после KI-073 — 43%; цель RULES §4.4 (60%)
-        // включается вместе с тестами страниц в KI-074.
+        // KI-074: цель RULES §4.4 (60%) достигнута тестами страниц;
+        // threshold фиксирует результат, чтобы покрытие не откатилось.
         thresholds: {
-          lines: 40,
-          functions: 40,
-          branches: 40,
-          statements: 40,
+          lines: 60,
+          functions: 60,
+          branches: 60,
+          statements: 60,
         },
       },
     },

@@ -1,7 +1,7 @@
-# ARCHITECTURE — ChessAnnotator v1.0.0
+# ARCHITECTURE — ChessAnnotator v1.5.0
 
 > Как устроена система сейчас. Источник истины по требованиям — `SPEC.md`;
-> здесь — фактическая реализация v1.0.0 и границы.
+> здесь — фактическая реализация (итерация 69) и границы.
 
 ## 1. Контекст и контейнеры (C4)
 
@@ -207,7 +207,12 @@ PATCH /v1/commentaries/{id}
 | POST | `/v1/admin/exports/jobs` | фоновая выгрузка (202, admin/legacy) |
 | GET | `/v1/admin/exports/jobs/{id}` | статус джобы |
 | GET | `/v1/admin/exports/jobs/{id}/download` | готовый JSONL (409/410) |
-| GET | `/v1/health` | БД/Redis/Stockfish/LLM |
+| GET | `/v1/health` | БД/Redis/Stockfish/LLM (200 + статус в теле) |
+| GET | `/v1/live` | liveness процесса (200) |
+| GET | `/v1/ready` | readiness БД/Redis/Stockfish (200/503) |
+| DELETE | `/v1/users/me` | GDPR: удаление аккаунта и данных (T-139) |
+| GET | `/v1/users/me/export` | GDPR: ZIP + подписанная ссылка (TTL 15 мин) |
+| GET | `/v1/users/me/export/download?token=…` | скачивание архива без JWT |
 | GET | `/docs` | OpenAPI |
 | GET | `/admin`, `/admin/llmops` | starlette-admin: read-only views, `export_jobs` (фильтр по статусу), промпты, LLMOps-дашборд |
 

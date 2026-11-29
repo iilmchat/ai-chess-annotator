@@ -264,6 +264,10 @@ class TraceMiddleware:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers[TRACE_HEADER] = context.trace_id_str
+                # KI-074: эхо корреляционного id на ВСЕ ответы, включая
+                # 429/503 от middleware (они не проходят через error-handler).
+                if context.request_id:
+                    headers[REQUEST_ID_HEADER] = context.request_id
             await send(message)
 
         with trace_context(context), request_span(

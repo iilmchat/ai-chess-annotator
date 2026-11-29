@@ -217,7 +217,10 @@ export function AnalysisWorkspace({
       onKeyDown={handleGlobalKeys}
       aria-keyshortcuts="ArrowLeft ArrowRight Home End"
     >
-      <aside className="column column--left">
+      <aside
+        className="column column--left"
+        aria-label={t("analysis.leftColumn")}
+      >
         {leftPanel}
         {busy && !analysis ? (
           <section className="panel">
@@ -412,7 +415,10 @@ export function AnalysisWorkspace({
         )}
       </section>
 
-      <aside className="column column--right">
+      <aside
+        className="column column--right"
+        aria-label={t("analysis.rightColumn")}
+      >
         <CommentaryPanel
           analysisId={analysis?.analysis_id ?? null}
           level={level}
