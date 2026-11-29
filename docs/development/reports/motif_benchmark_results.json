@@ -1,0 +1,23 @@
+{
+  "total": 26,
+  "by_type": {
+    "hanging_piece": {
+      "tp": 14,
+      "fp": 0,
+      "fn": 0,
+      "tn": 12,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "fork": {
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "tn": 19,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  }
+}

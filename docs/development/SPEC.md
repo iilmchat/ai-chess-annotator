@@ -503,6 +503,12 @@ download` отдаёт архив без JWT. С той же подписью в
   чтобы кэш не маскировал просадки.
 - **Логи (KI-069):** structlog + `JSONRenderer`, уровень из `Settings.log_level`,
   `trace_id/span_id` из contextvars в каждой строке.
+- **Атрибуция в комментарии (T-135):** утверждения «мотив X на ходу N» и
+  «лучший ход Y» сверяются с `MoveAnalysis.motifs`, `best_move_san` и
+  `lines[0].pv`; при расхождении — retry, на последней попытке предложение
+  вырезается. Без ссылки на ход утверждение не проверяется (защита от FP).
+- **Бенчмарк мотивов (T-136):** `hanging_piece`/`fork` на 26 размеченных
+  позициях, CI-порог precision/recall 80%; отчёт `MOTIF_BENCHMARK.md`.
 
 Детали схемы, админки, трейсинга и guardrails —
 [DESIGN_ADMIN_AND_OPS.md](DESIGN_ADMIN_AND_OPS.md).

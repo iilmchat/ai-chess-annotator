@@ -1412,7 +1412,7 @@ T-018 ([Фаза 4](#фаза-4-rag-1-неделя) — подключение `
 T-032b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-недель) —
 изоляция `semantic_cache` по `analysis_hash`, KI-034).
 
-### [ ] T-135. Семантическая валидация атрибуции мотивов и лучшего хода (KI-023)
+### [x] T-135. Семантическая валидация атрибуции мотивов и лучшего хода (KI-023, итерация 70)
 - **Зависит от:** T-131, T-010, T-124
 - **Что:** расширить `app/commentary/semantic.py` проверкой того, что текст
   комментария верно атрибуирует мотивы (`hanging_piece`, `fork`, связки) и
@@ -1425,8 +1425,14 @@ T-032b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-недел
   замороженном наборе T-124; доля ложных срабатываний на 5 партиях ≤ 5%;
   `ruff`/`mypy`/`pytest` зелёные; KI-023 обновлён в реестре; отчёт §2.18.
 - **Оценка:** 2
+- **Статус итерации 70:** `attribution claims` в `semantic.py` для
+  `fork`/`pin`/`hanging_piece` и «лучшего хода» (RU/EN, ссылка на ход в
+  текущем/предыдущем предложении); проверка по `MoveAnalysis.motifs`,
+  `best_move_san` и `lines[0].pv`; при последней попытке offending-предложение
+  вырезается. 10 unit-тестов, включая FP ≤5% на 5 замороженных партиях, и
+  3 integration-теста retry/strip.
 
-### [ ] T-136. Бенчмарк детектора мотивов (KI-019)
+### [x] T-136. Бенчмарк детектора мотивов (KI-019, итерация 70)
 - **Зависит от:** T-010, T-132, T-124
 - **Что:** бенчмарк качества `app/motifs/detector.py` на размеченной выборке
   позиций: precision/recall по типам мотивов отдельно для `hanging_piece` и
@@ -1437,6 +1443,11 @@ T-032b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-недел
   (recall ≥ 80% по T-010) записаны в отчёт; порог регрессии добавлен в CI;
   `ruff`/`mypy`/`pytest` зелёные; KI-019 обновлён; отчёт §2.18.
 - **Оценка:** 1.5
+- **Статус итерации 70:** `app/motifs/benchmark.py` + `scripts/benchmark_motifs.py`,
+  fixture `tests/fixtures/motif_benchmark.json` (26 кейсов, 3 фазы),
+  `tests/unit/test_motif_benchmark.py` (порог recall/precision 80%).
+  Факт: `hanging_piece` 100%/100%, `fork` 100%/100% (7 positives),
+  FP=0; отчёт `reports/MOTIF_BENCHMARK.md`.
 
 ### [x] T-137. Адаптивный бюджет времени движка `deadline_ms` (KI-017, итерация 68)
 - **Зависит от:** T-008, T-108, T-109b
@@ -1503,7 +1514,7 @@ T-029b и T-033b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-
   Ссылка не принимается с чужим scope/просрочкой → 401 `export_link_invalid`.
   Отчёт — `reports/v1.5.0/ITERATION-67.md`.
 
-### [ ] T-140. Real-Backend E2E в CI со Stub-LLM (KI-040)
+### [x] T-140. Real-Backend E2E в CI со Stub-LLM (KI-040, итерация 70)
 - **Зависит от:** T-036b, T-040, T-005
 - **Что:** отдельный CI-job поднимает Postgres + Redis + Stockfish + Stub-LLM
   (детерминированные ответы по фикстурам, без внешней сети) и прогоняет
@@ -1515,6 +1526,11 @@ T-029b и T-033b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-
   падении; `ruff`/`mypy`/`pytest`/`pnpm typecheck` зелёные; KI-040 обновлён;
   отчёт §2.18.
 - **Оценка:** 2
+- **Статус итерации 70:** `tests/fixtures/stub_llm.py` (OpenAI-совместимый,
+  stream/non-stream), `AUTH_AUTO_VERIFY_EMAILS` с prod-guard, job `e2e-real`
+  в CI, `web/e2e/chat.spec.ts`. Локально: auth/analyze/commentary/chat —
+  4 passed, history — 1 passed/1 skipped (real backend + stub). Job в GitHub
+  Actions запустится на push; зелёный статус будет виден в CI.
 
 ---
 
@@ -1524,7 +1540,7 @@ T-029b и T-033b ([Фаза 7](#фаза-7-production-hardening--admin-panel-45-
 сначала отлаживается гибридная связка LM Link (локальный хост → удалённый
 RTX 3060 12 GB), затем VPS + reverse SSH-туннель.
 
-### [ ] T-123. Cloud Deployment via Reverse SSH GPU Tunnel
+### [~] T-123. Cloud Deployment via Reverse SSH GPU Tunnel (KI-076)
 - **Зависит от:** T-013 (LLM factory/router).
 - **Что:** по образцу соседнего проекта VetAssistant пробросить порт LM
   Studio (локальная станция с RTX 3060) на облачный VPS через reverse
@@ -1551,12 +1567,17 @@ RTX 3060 12 GB), затем VPS + reverse SSH-туннель.
   деплой на Selectel и живая проверка туннеля.
 - **Перемещение:** перенесено из Backlog в Фазу 11 без изменения текста и
   истории; деплой VPS остаётся следующим шагом после T-140.
+- **Статус итерации 70 (KI-076):** код и документация готовы
+  (`BackendRouter`, `LLM_LOCAL_BACKEND_URL`, `DEPLOYMENT_GPU_TUNNEL.md`), но
+  фактический деплой на VPS и живая проверка туннеля не выполнены: в среде
+  нет хоста/SSH-доступа/ключей Selectel. Задача `[~]` до предоставления
+  доступа Владельцем.
 
 **Перенос задачи из Фазы 6 (без дублирования формулировок):**
 T-027 ([Фаза 6](#фаза-6-качество-метрики-релиз-mvp-1-неделя)) — публикация
 образа в GHCR; CI-job добавлен в T-046.
 
-### [ ] T-141. Автоматизация cron и retention (KI-048, KI-049, KI-054)
+### [x] T-141. Автоматизация cron и retention (KI-048, KI-049, KI-054, итерация 70)
 - **Зависит от:** T-109, T-045
 - **Что:** запланировать и задокументировать периодические задачи:
   `scripts/prune_llm_calls.py` (KI-048), `scripts/prune_export_jobs.py`
@@ -1567,6 +1588,12 @@ T-027 ([Фаза 6](#фаза-6-качество-метрики-релиз-mvp-1
   идемпотентность upsert'а `usage_daily`; retention не удаляет свежие записи;
   `ruff`/`mypy`/`pytest` зелёные; KI-048/KI-049/KI-054 обновлены; отчёт §2.18.
 - **Оценка:** 1.5
+- **Статус итерации 70:** `app/scheduler.py` — отдельный процесс в том же
+  образе (без docker.sock/root): 03:15 `prune_llm_calls`, 03:45
+  `prune_export_jobs`, 1-е число 04:00 `aggregate_usage --month <prev>`;
+  `SCHEDULER_DRY_RUN`, webhook-алерт и heartbeat; compose-сервис `scheduler`.
+  Тесты расписания — 5 unit. KI-049 остаётся Open в части lossless
+  at-least-once (outbox), расписание и retention закрыты.
 
 ### [ ] T-142. Живая активация SMTP и Stripe (KI-056, KI-059)
 - **Зависит от:** T-082, T-083, T-028b

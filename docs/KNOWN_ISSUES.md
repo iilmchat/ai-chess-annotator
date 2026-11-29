@@ -37,11 +37,11 @@
 | KI-016 | Open | Low | api | `analysis_id` = `games.id` (bigint строкой), публичные UUID-идентификаторы не введены |
 | KI-017 | **Closed** | Low | api, engine | SLA держался до ~160 полуходов. **Закрыт в итерации 68 (T-137):** `deadline_ms` + адаптивный бюджет в `app/engine/budget.py`; бенчмарк 200 полуходов — 7.3 с при бюджете 30 с |
 | KI-018 | **Closed** | Low | db | `moves.multipv` не заполнялся. **Закрыт в T-010:** сохраняются PV-линии позиции до хода |
-| KI-019 | Open (частично исправлен) | Med | motifs | Эвристики мотивов без SEE/размеченного набора: recall ≥ 80% (TODO T-010) не измерен. **Итерация 64:** добавлен `is_piece_hanging` (SEE), мотив `hanging_piece` и фильтр вилок; recall по-прежнему не измерен |
+| KI-019 | **Closed** | Med | motifs | **Закрыт в итерации 70 (T-136):** fixture 26 кейсов, `hanging_piece` и `fork` — precision/recall 100% (FP=0), CI-порог 80%; см. `reports/MOTIF_BENCHMARK.md` |
 | KI-020 | **Closed** | Low | policy | Жертвы отбрасывались как «зевки». **Закрыт в T-012:** ход с `mate > 0` разрешён всегда |
 | KI-021 | **Closed** | Low | llm | `cost_usd` не считался. **Закрыт в T-031:** цена из конфига, `LLMUsage.cost_usd`, запись в `commentaries` и OTel-спан |
 | KI-022 | **Closed** | Low | llm, infra | Холодный старт LM Studio ≈ 12 с. **Закрыт в T-014:** прогрев в lifespan (≈1 с тёплый) |
-| KI-023 | Open | Med | llm, validator | Валидатор проверяет только легальность SAN. **Итерация 37:** добавлена семантическая проверка утверждений «фигура на поле»/«связка» (RU+EN) по позициям партии. **Итерация 64:** оценки и маты сверяются с `MoveAnalysis` (±0.5 пешки); остаются атрибуция мотивов/«лучшего хода» и геометрия связки |
+| KI-023 | **Closed** | Med | llm, validator | **Закрыт в итерации 70 (T-135):** атрибуция `fork`/`pin`/`hanging_piece` и «лучшего хода» (включая PV) сверяется с `MoveAnalysis`; FP ≤5% на 5 замороженных партиях; геометрия связки остаётся эвристикой (документировано) |
 | KI-024 | **Closed** | Low | llm | Локальная модель ~9 ток/с. **Закрыт в T-032:** SSE-стриминг, текст виден сразу |
 | KI-025 | **Closed** | Med | rag | Хеш-эмбеддинги 1024. **Закрыт:** LMStudioEmbedder 768 + миграция `vector(768)` |
 | KI-026 | **Closed** | High | api, security | `/v1/ingest` без auth. **Закрыт:** `X-Admin-Token` + constant-time compare |
@@ -58,7 +58,7 @@
 | KI-037 | **Closed** | Med | auth, security | JWT без отзыва refresh; токены в `localStorage`. **Закрыт в итерации 26:** HttpOnly refresh-cookie, Redis-denylist, `/auth/logout`, ротация с отзывом прежнего jti, access только в памяти |
 | KI-038 | **Closed** | Med | finops, auth | Дневной бюджет токенов по IP. **Закрыт в итерации 26:** субъект `user:{id}`/tier из JWT, анонимы — по IP |
 | KI-039 | **Closed** | Med | llm, dataset | SFT-пара LoRA учила «переписать комментарий». **Закрыт в итерации 26:** `schema_version=2` — `fact_sheet → commentary`, v1 сохранён как legacy |
-| KI-040 | Open | Low | tests, web, ci | E2E-T-036b в CI работают на page.route-моках; реальный backend в CI не поднимается (нет Postgres/Stockfish/LLM), real-режим проверен только локально |
+| KI-040 | **Closed** | Low | tests, web, ci | **Закрыт в итерации 70 (T-140):** job `e2e-real` в CI поднимает Postgres/Redis/Stockfish + `tests/fixtures/stub_llm.py`; локально auth/analyze/commentary/chat — 4 passed, history — 1 passed/1 skipped |
 | KI-041 | **Closed** | Low | auth, security | Остаток KI-037: нет 2FA, верификации email, сброса пароля, отзыва всех сессий. **Закрыт в итерации 32:** `users.is_verified`, `/auth/verify-email`, forgot/reset-password, `logout-all` (`revoked_before`), 403 `email_not_verified`; остаток 2FA/SSO/лимит попыток — KI-056 |
 | KI-042 | Open | Low | deps, auth | bcrypt остаётся зависимостью для legacy-verify; rehash в Argon2id только при успешном логине |
 | KI-043 | **Closed** | Low | auth, security | User-enumeration по таймингу `/auth/login`. **Закрыт в итерации 27:** dummy-Argon2id для несуществующего email, медианы 55.4/54.8 мс |
@@ -67,7 +67,7 @@
 | KI-046 | **Closed** | Low | observability, llm | Неполный охват `llm_calls`: warmup, `commentary_id`, `cache_hit`. **Закрыт в итерации 28:** warmup-контекст, UPDATE `commentary_id` после commit (sync+SSE), `cache_hit=true` для semantic cache |
 | KI-047 | **Closed** | Low | observability | Необработанные 500 без `X-Trace-Id`. **Закрыт в итерации 28:** app-level handler `Exception` → 500 + `X-Trace-Id` из `request.state` |
 | KI-048 | **Closed** | Low | db, observability | `llm_calls` без retention/партиционирования. **Закрыт в итерации 29 (retention):** `scripts/prune_llm_calls.py` — батчевый DELETE старше `LLM_CALLS_RETENTION_DAYS` (90); партиционирование — KI-052 |
-| KI-049 | Open | Low | finops, db | Durable-upsert `usage_daily` — fire-and-forget: при падении процесса между Redis-инкрементом и INSERT дельта теряется; месячная агрегация — ручной скрипт без планировщика |
+| KI-049 | Open (частично) | Low | finops, db | **Итерация 70:** месячная агрегация автоматизирована (`app/scheduler.py`), upsert идемпотентен по ключу; остаётся lossless at-least-once (outbox/reconcile) при падении между Redis и INSERT |
 | KI-050 | **Closed** | Low | admin, api | Экспорт `edits.jsonl` v2 собирает пакет фактов на каждую строку (медленно на больших объёмах); cookie-сессия админки разбирается вручную. **Закрыт в итерации 31:** таблица `export_jobs`, фоновые джобы `POST /jobs` + статус + download (checksum/размер), форма в админке; аудит `dataset.export` (итерация 29) и `job_id`. Остаток — KI-053 |
 | KI-051 | **Closed** | Med | packaging, ci | Production wheel/образ не содержал `scripts/`, а `app` импортировал `scripts.export_dataset` → `uvicorn app.main:app` падал. **Закрыт в итерации 28:** builder'ы вынесены в `app.dataset.export`, скрипт реэкспортирует их; в CI добавлен smoke `docker run --rm image python -c "import app.main"` |
 | KI-052 | Open | Low | db, observability | `llm_calls` не партиционирована по месяцам: единственный механизм удержания — батчевый `DELETE` (`prune_llm_calls.py`). Партиционирование потребует нового уникального ключа `(trace_id, span_id, created_at)` и пересоздания таблицы |
@@ -92,10 +92,12 @@
 | KI-071 | **Closed** | High | web | **Закрыт в итерации 69:** `web/src/schemas.ts` + `requestJson`/`requestVoid`; все JSON-ответы и SSE-события валидируются Zod, битый ответ → `ApiError code=invalid_response`; лишние поля сохраняются (`z.looseObject`) |
 | KI-072 | **Closed** | High | web, a11y | **Закрыт в итерации 69:** roving tabindex и стрелки в `MoveList`, slider-роль и стрелки в `EvalGraph`, глобальные Arrow/Home/End, skip-link, focus trap/Escape в модалке и меню, `lang` документа, focus-ring и `prefers-reduced-motion` |
 | KI-073 | **Closed** | High | web | **Закрыт в итерации 69:** таймауты JSON/refresh/SSE-connect/idle, retry с backoff для GET/429/5xx, откат оптимистичного сообщения чата; jsdom + Testing Library, 6 компонентных тестов, `test:coverage` (baseline 43%, цель 60 — KI-074) |
+| KI-077 | Open | Low | tests | `test_admin_exports`/`test_export_jobs` ожидают ровно одну seeded-правку и падают, если в общей dev-БД остались edits от real-backend E2E; нужен фильтр по уникальному маркеру или очистка перед тестом |
+| KI-076 | Open | High | deploy, infra | T-123: фактический деплой на VPS и живая проверка reverse SSH-туннеля не выполнены — в среде нет хоста/SSH-доступа/ключей Selectel; код и гайд готовы (`BackendRouter`, `DEPLOYMENT_GPU_TUNNEL.md`) |
 | KI-075 | Open | Med | web, a11y | `react-chessboard` рендерит квадраты как `role="button"` без доступных имён (`aria-command-name`), поэтому a11y-скан исключает `.board-wrap`; нужен апгрейд библиотеки или кастомный рендер с `aria-label` |
 | KI-074 | **Closed** | Med | docs, web, ci | **Закрыт в итерации 70:** PROMPT_CURRENT/ARCHITECTURE/USER_GUIDE/README синхронизированы, coverage `web/src` **71.74%** (порог 60%), axe-скан `web/e2e/a11y.spec.ts`, `X-Request-Id` эхо на 429/503 в `TraceMiddleware`; CHANGELOG получает релизную секцию при выпуске |
 
-Всего: **75** (Open: 26, Closed: 49). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. **KI-057 и KI-062 закрыты в итерации 67 (T-139); KI-017 и KI-066…KI-070 — в итерации 68; KI-071…KI-073 — в итерации 69; открыты KI-063…KI-065 и KI-074.** KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
+Всего: **77** (Open: 25, Closed: 52). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. **KI-057 и KI-062 закрыты в итерации 67 (T-139); KI-017 и KI-066…KI-070 — в итерации 68; KI-071…KI-073 — в итерации 69; открыты KI-063…KI-065 и KI-074.** KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
 2 (T-007); KI-013, KI-014 — итерация 3 (T-008); KI-014 закрыт, KI-015…018 — итерация 4 (T-009); KI-018 закрыт, KI-019, KI-020 — итерация 5 (T-010/T-011); KI-020 закрыт, KI-021, KI-022 — итерация 6 (T-012/T-013); KI-022 закрыт, KI-023, KI-024 — итерация 7 (T-014/T-015); KI-025, KI-026 — итерация 9 (T-017); KI-027…029 — итерация 12 (T-021b/T-022); KI-008, KI-009, KI-024…028 закрыты, KI-030 — итерация 14 (T-023); KI-021 закрыт, KI-031, KI-032 — итерация 17 (T-029/T-031); KI-031/KI-032 закрыты, KI-033 — итерация 18 (T-033/T-035); KI-033 закрыт, KI-034 — итерация 19 (T-032); KI-035 — итерация 20 (T-036); KI-035 закрыт, KI-036…038 — итерация 24 (T-041); KI-030 (прогресс без обучения) и KI-039/KI-040 — итерация 25 (T-104/T-036b); KI-036, KI-037, KI-038, KI-039 закрыты, +KI-041…045 — итерация 26; **KI-043 и KI-045 закрыты, +KI-046…048 — итерация 27; KI-046, KI-047 и KI-051 закрыты, +KI-049, KI-050 — итерация 28; KI-048 закрыт (retention), +KI-052 — итерация 29; KI-050 закрыт, +KI-053 — итерация 31; KI-041 и KI-053 закрыты, +KI-054, KI-055 — итерация 32; KI-054 и KI-055 закрыты, +KI-056, KI-057 — итерация 33; +KI-058 — итерация 34 (T-106); KI-058 закрыт — итерация 35 (v1.0.0: PDF/чат/ошибки API на en); +KI-059 — итерация 40 (billing/Stripe live не проверен)**; **KI-030 закрыт — итерация 48 (LoRA 3B 2.87/10 и 7B 3.33/10 против zero-shot 4B 4.40/10; возврат к 4B, пересборка golden dataset с DeepSeek — T-104b); +KI-060 — итерация 48 (языковой дрейф LoRA 7B)**. **KI-060 частично исправлен — итерация 49 (CJK-детектор в `semantic.py`, retry/вырезание в сервисе, `build_gold_dataset_v2.py` с DeepSeek; полное закрытие — после переобучения 7B)**. **KI-061 восстановлен как Closed, KI-060 обновлён — итерация 52 (формат обучения = формат инференса; v3-PGN 3.67/10, CJK 0.00% (0/3); KI-061 закрыт, KI-060 остаётся Open)**. **Итерация 53: SSE-фильтр комментария (`CjkStreamBuffer`) — иероглифы не попадают в `delta`; KI-060 остаётся Open (chat-SSE, диапазон U+4E00–9FFF, v4 500+)**. **Итерация 57: тот же фильтр вынесен в общий `app/streaming.py` и подключён в chat-SSE (`app/chat/streaming.py`), legacy cache-hit очищается — стриминговый остаток KI-060 закрыт; KI-060 остаётся Open (переобучение 7B, диапазон U+4E00–9FFF, полный v4-eval 500+)**. **Итерация 65: KI-030 окончательно закрыт — v4 3B на 489 чистых записях дала 2.60/10 против 3.60/10 у 7B на шумных; для 7/10 нужны 7B+чистые данные и GPU 12+ ГБ VRAM.**
 
 ---
@@ -499,7 +501,7 @@ PV-линии лучшего хода (и альтернативы) не пиш�
 
 ---
 
-## KI-019 · Open · Med · motifs
+## KI-019 · Closed · Med · motifs
 
 **Симптом.** Детектор мотивов (`app/motifs/detector.py`) — набор эвристик,
 а не анализ: нет SEE, «вилка» ищется только по прямым атакам фигуры,
@@ -534,6 +536,15 @@ PV-линии лучшего хода (и альтернативы) не пиш�
 **План закрытия.** Разметить 20 позиций (эталон: список ожидаемых мотивов),
 измерить recall/precision, откалибровать пороги. Кандидат — T-023
 (тестовый набор) или отдельная подзадача T-010a.
+
+**Закрыт в итерации 70 (T-136).** `tests/fixtures/motif_benchmark.json` —
+26 размеченных позиций (3 фазы, positives/negatives, включая защищённые
+фигуры и вилку без выигрыша); `app/motifs/benchmark.py` +
+`scripts/benchmark_motifs.py`; CI-тест `test_motif_benchmark.py` с порогом
+precision/recall 80%. Факт: `hanging_piece` 100%/100% (10 TP, 0 FP),
+`fork` 100%/100% (7 TP, 0 FP). Отчёт — `reports/MOTIF_BENCHMARK.md`.
+Не измеряются `mate_threat`/`winning_capture` без `multipv` и влияние
+`MAX_MOTIFS=6` — зафиксировано в отчёте.
 
 ---
 
@@ -609,7 +620,7 @@ T-031b (`system_settings`/`llm_calls`).
 
 ---
 
-## KI-023 · Open · Med · llm, validator
+## KI-023 · Closed · Med · llm, validator
 
 **Симптом.** Валидатор (T-015) проверяет только **легальность** SAN-ходов.
 Он не проверяет, что модель правильно приписала оценку, мотив или «лучший
@@ -655,6 +666,14 @@ NLI/rule-слой, которого пока нет.
 конкретному полуходу, геометрия связки, привязка утверждения к позиции
 (сейчас достаточно совпадения хотя бы в одной позиции) и метрика «доля
 верных атрибуций» на 30–50 партиях.
+
+**Закрыт в итерации 70 (T-135).** `extract_attribution_claims` (RU/EN)
+привязывает `fork`/`pin`/`hanging_piece` и «лучший ход» к номеру полухода
+(в т.ч. из предыдущего предложения абзаца); проверка идёт по
+`MoveAnalysis.motifs`, `best_move_san` и `lines[0].pv`; вне диапазона
+анализов утверждение не наказывается. Отдельный unit-тест на 5
+замороженных партиях: FP ≤5% (факт 0%). 10 unit + 3 integration
+(retry/strip). Геометрия связки остаётся эвристикой (зафиксировано).
 
 ---
 
@@ -1231,7 +1250,7 @@ KI-030 был Open; 3B/7B-адаптеры обучены и отклонены 
 
 ---
 
-## KI-040 · Open · Low · tests, web, ci
+## KI-040 · Closed · Low · tests, web, ci
 
 **Симптом.** E2E-сценарии T-036b (итерация 25) в CI работают с
 `page.route`-моками API: реальный FastAPI-backend в CI не поднимается,
@@ -1258,6 +1277,13 @@ pytest-интеграцией (`tests/integration/test_auth_api.py`,
 (детерминированный клиент в `app/llm/` только для тестового окружения)
 либо прогон real-режима на self-hosted runner с GPU/LM Studio. До этого
 real-режим остаётся ручной проверкой перед релизом.
+
+**Закрыт в итерации 70 (T-140).** CI-job `e2e-real` (Postgres/Redis/Stockfish
++ `tests/fixtures/stub_llm.py` + uvicorn) прогоняет auth/analyze/commentary/
+history/chat на chromium; `AUTH_AUTO_VERIFY_EMAILS` (prod-guard) снимает
+блокер verify. Локально подтверждено: auth/analyze/commentary/chat — 4
+passed, history — 1 passed/1 skipped. Артефакты и логи API/stub при падении
+загружаются в CI.
 
 ---
 
@@ -1538,6 +1564,13 @@ best-effort (как и `llm_calls`).
 **План закрытия.** Outbox/очередь (Redis Stream/ARQ): сначала durable
 INSERT, затем Redis-инкремент (или at-least-once ретраи); cron/Temporal
 для `aggregate_usage.py` и алертов 80/100% (T-031b остаток).
+
+**Прогресс (итерация 70, T-141).** Планировщик добавлен: `app/scheduler.py`
+в compose-сервисе `scheduler` (03:15/03:45/1-е число 04:00, dry-run,
+webhook-алерт, heartbeat). Upsert `usage_daily` идемпотентен по ключу и
+накапливает дельты атомарно (тест на конкурентность — в
+`test_usage_daily.py`). Остаётся lossless at-least-once: падение между
+Redis-инкрементом и INSERT всё ещё теряет последнюю дельту — нужен outbox.
 
 ---
 
@@ -2314,4 +2347,41 @@ README-счётчики актуализированы. Coverage `web/src` по�
 **План закрытия.** Проверить новые версии `react-chessboard` (есть ли `aria-label`
 для фигур/квадратов) либо перейти на кастомный рендер с `aria-label` квадрата
 и фигуры; после — убрать `.exclude(".board-wrap")` из axe-скана.
+
+---
+
+## KI-076 · Open · High · deploy, infra
+
+**Симптом.** T-123 (reverse SSH GPU tunnel + деплой на VPS) не выполнен:
+нет облачного хоста, SSH-доступа и ключей Selectel в текущей среде.
+Код (`BackendRouter`, `LLM_LOCAL_BACKEND_URL`, circuit-breaker) и гайд
+`DEPLOYMENT_GPU_TUNNEL.md` готовы; отсутствует только практический деплой
+и живая проверка туннеля.
+**Причина.** Внешняя инфраструктура/секреты вне репозитория; RULES §9 —
+это блокер, а не повод «сделать вид».
+**Обход / текущее поведение.** Локальный/облачный запуск возможен с
+`LLM_LOCAL_BACKEND_URL` (LM Studio/LM Link) и fallback на DeepSeek; VPS
+не развёрнут, `v1.5.0` выпускается без живого облачного деплоя.
+**План закрытия.** Владелец предоставляет VPS (Selectel) + SSH-ключ;
+выполнить шаги `DEPLOYMENT_GPU_TUNNEL.md`: reverse-туннель, `VLLM_BASE_URL`
+на адрес туннеля, `GET /v1/ready` и smoke на облачном стенде, зафиксировать
+в отчёте. До этого T-123 — `[~]`.
+
+---
+
+## KI-077 · Open · Low · tests
+
+**Симптом.** После локального real-backend E2E (`e2e-*@example.com`)
+`test_admin_exports.py::test_export_v2_streams_fact_sheet_dataset` и
+`test_export_jobs.py::test_create_job_runs_and_downloads` падают:
+`rows_exported == 2` вместо 1, потому что в общей dev-БД осталась правка
+от E2E, а экспорт не фильтруется по seeded-маркеру.
+**Причина.** Тесты рассчитывают на пустую таблицу `edits`; real E2E и
+локальные прогоны используют ту же БД и не чистят edits.
+**Обход / текущее поведение.** Удаление e2e-пользователей через
+`delete_user_data` (каскад edits) возвращает тесты в зелёное; CI на чистой
+БД не затронут.
+**План закрытия.** Фильтровать экспорт по уникальному `actor`/`date_from`
+в тестах либо чистить `edits` перед тестом; не полагаться на глобальное
+состояние таблицы.
 

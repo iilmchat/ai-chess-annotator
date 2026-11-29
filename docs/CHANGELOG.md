@@ -6,8 +6,24 @@
 
 ## [Unreleased]
 
+_(нет изменений после v1.5.0)_
+
+## [1.5.0] - 2026-11-29
+
+Релиз production-hardening: GDPR и подписанные экспорты, надёжность API,
+frontend resilience/a11y, семантическая валидация, бенчмарк мотивов,
+real-backend E2E и планировщик retention. Известные ограничения —
+`docs/KNOWN_ISSUES.md` (KI-060 качество LoRA, KI-063…KI-065 безопасность,
+KI-075 a11y доски, KI-076 облачный деплой, KI-077 test isolation).
+
 ### Added
 
+- **Release hardening (итерация 70):** coverage `web/src` 71.74% и axe-скан
+  (`KI-074`), эхо `X-Request-Id` на 429/503; семантическая атрибуция мотивов
+  и лучшего хода с FP ≤5% (`T-135`/`KI-023`); бенчмарк `hanging_piece`/`fork`
+  на 26 позициях с CI-порогом 80% (`T-136`/`KI-019`); CI-job `e2e-real` со
+  stub-LLM (`T-140`/`KI-040`); планировщик retention/агрегации
+  `app/scheduler.py` без docker.sock (`T-141`).
 - **Frontend resilience и a11y (итерация 69, KI-071…KI-073):** Zod-схемы всех
   JSON-ответов и SSE-событий (`web/src/schemas.ts`), `ApiError code=invalid_response`
   вместо падения на битом ответе; таймауты JSON/refresh/SSE и retry с backoff для

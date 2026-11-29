@@ -1,6 +1,6 @@
 # PROMPT_CURRENT — актуальные системные инструкции
 
-> **Версия:** 2.3 · **Синхронизировано:** 2026-11-29 (итерация 69, frontend resilience)
+> **Версия:** 2.4 · **Синхронизировано:** 2026-11-29 (итерация 70, release v1.5.0)
 > **Источник:** `docs/development/PROMPT_FOR_DSH.md` (копия 1:1, ниже — без
 > изменений) + метрики и правила текущей итерации.
 >
@@ -13,15 +13,15 @@
 
 | Показатель | Значение | Проверка |
 | :--- | :--- | :--- |
-| Итерация | 69 — Frontend Resilience & A11y (KI-071…KI-073 закрыты); итерации 67–68 закрыты |
-| Backend-тесты | 1511 passed + 17 skipped + 1 xfailed (итерация 68) | `pytest -q` |
-| Frontend-тесты | 154 passed (19 файлов; 148 unit + 6 component; jsdom) | `pnpm --dir web test` |
+| Итерация | 70 — Release Hardening / v1.5.0 (KI-074, T-135/136/140/141; T-123 — KI-076) |
+| Backend-тесты | 1537 passed + 17 skipped + 1 xfailed (итерация 70) | `pytest -q` |
+| Frontend-тесты | 251 passed (32 файла; unit + component + pages; jsdom) | `pnpm --dir web test` |
 | `ruff check .` | 0 ошибок | CI job `backend` |
 | `mypy app` | 0 ошибок (strict), 97 файлов | CI job `backend` |
 | Миграции | 15 ревизий, head `f2b3c4d5e6a7`, 16 таблиц | `alembic current`, `alembic check` |
 | Frontend build | `pnpm --dir web build` — ✓ 11.9 с; coverage 43% (цель 60 — KI-074) | `pnpm --dir web build` |
 | Healthcheck | `/v1/live` (200), `/v1/ready` (200/503); prod healthcheck → `/ready` | `GET /v1/live`, `/v1/ready` |
-| Открытых KI | 75 всего: 27 Open, 48 Closed (KI-063…KI-065, KI-074, KI-075 и др.) | `docs/KNOWN_ISSUES.md` |
+| Открытых KI | 77 всего: 25 Open, 52 Closed (KI-063…KI-065, KI-075, KI-076, KI-077, KI-060 и др.) | `docs/KNOWN_ISSUES.md` |
 
 ---
 

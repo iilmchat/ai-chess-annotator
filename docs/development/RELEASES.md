@@ -4267,6 +4267,54 @@ v4 — LoRA/PEFT на **489 чистых записях DeepSeek**, экспор
 ### Что дальше
 
 - KI-074: синхронизация PROMPT_CURRENT/ARCHITECTURE/USER_GUIDE, coverage 60%,
-  axe-тесты, `X-Request-Id` в 429/503.
-- Затем T-135/T-136, T-140, T-141, T-123.
+  axe-тесты, `X-Request-Id` в 429/503. ✅ выполнено
+- Затем T-135/T-136, T-140, T-141, T-123. ✅ T-135/136/140/141; T-123 — KI-076
 - Параллельно — добучение v4-7B и повторный eval (T-104b).
+
+---
+
+## Итерация 70 — Release Hardening (KI-074, T-135, T-136, T-140, T-141)
+
+**Дата:** 2026-11-29
+**Статус:** ✅ завершена; выпуск **v1.5.0** (тег и GHCR — при публикации).
+**Ветка:** `iter/70-release-hardening` (от `main` @ `90a094a`).
+
+### Что сделано
+
+- [x] **KI-074:** PROMPT_CURRENT/ARCHITECTURE/USER_GUIDE/README синхронизированы;
+  coverage `web/src` 43% → **71.74%** (251 тест), порог 60%; axe-скан
+  `web/e2e/a11y.spec.ts`; `X-Request-Id` эхо на 429/503 (`TraceMiddleware`).
+  Зарегистрирован KI-075 (react-chessboard без aria-label).
+- [x] **T-135 (KI-023):** атрибуция `fork`/`pin`/`hanging_piece` и «лучшего
+  хода» (включая PV) по `MoveAnalysis`; retry/strip; 10 unit + 3 integration;
+  FP ≤5% на 5 замороженных партиях.
+- [x] **T-136 (KI-019):** fixture 26 позиций, `app/motifs/benchmark.py`,
+  CLI, CI-порог 80%; `hanging_piece` и `fork` — 100% precision/recall.
+- [x] **T-140 (KI-040):** stub-LLM, `AUTH_AUTO_VERIFY_EMAILS`, job `e2e-real`;
+  локально 4 real-сценария + history (1 passed/1 skipped).
+- [x] **T-141:** `app/scheduler.py` + compose-сервис `scheduler` (03:15/03:45/
+  1-е 04:00, dry-run, webhook, heartbeat); тесты расписания. KI-049 остаётся
+  Open в части lossless outbox.
+- [x] **T-123:** код/гайд готовы, но нет VPS/SSH-доступа — KI-076, задача `[~]`.
+
+### Что не сделано и почему
+
+- T-123 — внешний блокер (нет VPS/ключей), KI-076.
+- KI-049 — нужен outbox для lossless at-least-once (больше, чем cron).
+- KI-063…KI-065 (SafeHttpClient, XFF, prod-секреты) и KI-075 (a11y доски)
+  остаются открытыми.
+- T-104b — добучение v4-7B по решению Владельца; порог 7/10 не пересматривался.
+
+### Метрики
+
+- **Backend:** 1537 passed (после очистки e2e-данных), 17 skipped, 1 xfailed;
+  `ruff`/`mypy` (99 файлов) — 0; coverage `app/` 90%.
+- **Frontend:** 251 passed (32 файла), coverage 71.74%, build 11.92 с;
+  mocked E2E — 68 passed; real E2E — 4 + history (1 passed/1 skipped).
+- **Motif benchmark:** `hanging_piece` 100/100, `fork` 100/100, FP=0.
+
+### Что дальше
+
+- v1.5.0: тег, GitHub Release, GHCR-publish (CI job `publish-docker`).
+- После доступа к VPS — T-123/KI-076.
+- KI-063…KI-065, KI-075, KI-077 — отдельные задачи; T-104b — добучение.
