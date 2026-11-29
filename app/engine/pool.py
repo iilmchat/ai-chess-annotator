@@ -29,12 +29,14 @@ from pathlib import Path
 from types import TracebackType
 
 from app.config import Settings, get_settings
+from app.engine.budget import SearchBudget, plan_search_budget
 from app.engine.cache import EngineCache
 from app.engine.models import EngineLine, MoveAnalysis
 from app.engine.service import (
     EngineService,
     build_move_analyses,
     prepare_positions,
+    resolve_profile,
 )
 from app.errors import EngineError
 from app.ingestion.models import ParsedMove
@@ -83,16 +85,37 @@ class EnginePool:
         """Фактический размер пула (после ограничения `MAX_POOL_SIZE`)."""
         return self._size
 
-    async def analyze(self, fen: str, level: str) -> list[EngineLine]:
+    async def analyze(
+        self,
+        fen: str,
+        level: str,
+        *,
+        depth: int | None = None,
+        multipv: int | None = None,
+        movetime_ms: int | None = None,
+        deadline_s: float | None = None,
+    ) -> list[EngineLine]:
         """Проанализировать одну позицию на свободном движке."""
         service = await self._idle.get()
         try:
-            return await service.analyze(fen, level)
+            return await service.analyze(
+                fen,
+                level,
+                depth=depth,
+                multipv=multipv,
+                movetime_ms=movetime_ms,
+                deadline_s=deadline_s,
+            )
         finally:
             self._idle.put_nowait(service)
 
     async def analyze_positions(
-        self, fens: Sequence[str], level: str
+        self,
+        fens: Sequence[str],
+        level: str,
+        *,
+        deadline_ms: int | None = None,
+        budgets: Sequence[SearchBudget] | None = None,
     ) -> list[list[EngineLine]]:
         """Проанализировать позиции параллельно, сохранив порядок.
 
@@ -110,12 +133,43 @@ class EnginePool:
         if not fens:
             return []
 
+        if budgets is None:
+            # T-137: планируем до `gather` — все волны получают свой slice.
+            profile = resolve_profile(level)
+            budgets = [
+                plan_search_budget(
+                    profile=profile,
+                    position_index=index,
+                    total_positions=len(fens),
+                    deadline_ms=deadline_ms or 0,
+                    pool_size=self._size,
+                )
+                for index in range(len(fens))
+            ]
+
         results: list[list[EngineLine] | None] = [None] * len(fens)
         errors: list[Exception] = []
 
         async def worker(index: int, fen: str) -> None:
             try:
-                results[index] = await self.analyze(fen, level)
+                budget = budgets[index]
+                # Абсолютный потолок считаем в момент старта поиска: общий
+                # deadline из планировщика, посчитанный заранее для всех
+                # волн, истёк бы к моменту старта поздних позиций.
+                deadline_s = (
+                    asyncio.get_running_loop().time()
+                    + budget.movetime_ms / 1000
+                    + 0.5
+                    if budget.deadline_s is not None
+                    else None
+                )
+                results[index] = await self.analyze(
+                    fen,
+                    level,
+                    depth=budget.depth,
+                    movetime_ms=budget.movetime_ms,
+                    deadline_s=deadline_s,
+                )
             except Exception as exc:
                 errors.append(exc)
 
@@ -137,6 +191,7 @@ class EnginePool:
         level: str,
         *,
         initial_fen: str | None = None,
+        deadline_ms: int | None = None,
     ) -> list[MoveAnalysis]:
         """Параллельный аналог `EngineService.analyze_game_moves`."""
         if not moves:
@@ -144,7 +199,7 @@ class EnginePool:
 
         boards, played_uci = prepare_positions(moves, initial_fen=initial_fen)
         lines_by_position = await self.analyze_positions(
-            [position.fen() for position in boards], level
+            [position.fen() for position in boards], level, deadline_ms=deadline_ms
         )
         return build_move_analyses(
             moves,

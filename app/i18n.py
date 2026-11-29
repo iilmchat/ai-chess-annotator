@@ -105,6 +105,38 @@ ERROR_MESSAGES: Final[dict[str, dict[str, str]]] = {
         "ru": "Ссылка на экспорт недействительна или истекла",
         "en": "The export link is invalid or has expired.",
     },
+    "validation_error": {
+        "ru": "Некорректные параметры запроса",
+        "en": "Invalid request parameters.",
+    },
+    "admin_api_key_not_configured": {
+        "ru": "ADMIN_API_KEY не настроен: ingest отключён",
+        "en": "ADMIN_API_KEY is not configured: ingest is disabled.",
+    },
+    "invalid_admin_token": {
+        "ru": "Неверный административный токен",
+        "en": "Invalid admin token.",
+    },
+    "bad_request": {
+        "ru": "Некорректный запрос",
+        "en": "Bad request.",
+    },
+    "http_error": {
+        "ru": "Ошибка запроса",
+        "en": "Request error.",
+    },
+    "method_not_allowed": {
+        "ru": "Метод не поддерживается",
+        "en": "Method not allowed.",
+    },
+    "not_ready": {
+        "ru": "Сервис ещё не готов",
+        "en": "Service is not ready.",
+    },
+    "idempotency_in_progress": {
+        "ru": "Идентичный запрос уже обрабатывается",
+        "en": "An identical request is already being processed.",
+    },
 }
 
 

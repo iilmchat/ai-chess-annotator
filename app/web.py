@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from starlette.exceptions import HTTPException
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from starlette.staticfiles import StaticFiles
 
 _API_PREFIXES = ("v1/", "admin", "docs", "openapi", "redoc")
@@ -30,7 +30,11 @@ class SPAStaticFiles(StaticFiles):
         except HTTPException as exc:
             if exc.status_code != 404:
                 raise
-            response = Response(status_code=404)
+            # KI-067: неизвестные API-пути — тот же JSON-контракт ошибок.
+            response = JSONResponse(
+                status_code=404,
+                content={"detail": "Not Found", "code": "not_found"},
+            )
         if response.status_code != 404:
             return response
         normalized = path.lstrip("/").replace("\\", "/")

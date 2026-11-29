@@ -41,6 +41,7 @@ __all__ = [
     "configure_metrics",
     "configure_telemetry",
     "get_tracer",
+    "record_engine_metrics",
     "record_llm_metrics",
     "reset_metrics_for_tests",
     "shutdown_metrics",
@@ -55,6 +56,9 @@ _llm_calls: Counter | None = None
 _llm_tokens: Counter | None = None
 _llm_cost: Counter | None = None
 _llm_latency: Histogram | None = None
+#: T-137: реальное wall-clock время анализа партии (кэш не скрывает просадки).
+_engine_wall: Histogram | None = None
+_engine_deadline_exceeded: Counter | None = None
 
 #: Таймаут экспорта OTLP-метрик (мс).
 _METRICS_EXPORT_TIMEOUT_MS = 10_000
@@ -138,6 +142,7 @@ def configure_metrics(settings: Settings) -> SdkMeterProvider | None:
     )
     metrics.set_meter_provider(provider)
     _init_llm_instruments(metrics.get_meter("app.llm"))
+    _init_engine_instruments(metrics.get_meter("app.engine"))
     logger.info(
         "otel_metrics_configured",
         endpoint=settings.otel_exporter_otlp_endpoint,
@@ -172,6 +177,46 @@ def _init_llm_instruments(meter: metrics.Meter) -> None:
         unit="ms",
         description="Латентность вызова LLM",
     )
+
+
+def _init_engine_instruments(meter: metrics.Meter) -> None:
+    """Инструменты budgeting-анализа (T-137)."""
+    global _engine_wall, _engine_deadline_exceeded
+    _engine_wall = meter.create_histogram(
+        "engine.analyze.latency",
+        unit="ms",
+        description="Реальное время анализа партии (wall-clock, включая кэш)",
+    )
+    _engine_deadline_exceeded = meter.create_counter(
+        "engine.analyze.deadline_exceeded",
+        unit="1",
+        description="Превышение бюджета анализа",
+    )
+
+
+def record_engine_metrics(
+    *,
+    level: str,
+    deadline_ms: int,
+    engine_wall_ms: int,
+    budget_exceeded: bool,
+) -> None:
+    """Записать метрики анализа (no-op без MeterProvider)."""
+    if _engine_wall is None:
+        return
+    attributes: dict[str, str | bool | int] = {
+        "engine.level": level,
+        "engine.deadline_ms": deadline_ms,
+        "engine.exceeded": budget_exceeded,
+    }
+    try:
+        _engine_wall.record(engine_wall_ms, attributes)
+        if budget_exceeded:
+            _engine_deadline_exceeded.add(  # type: ignore[union-attr]
+                1, attributes
+            )
+    except Exception as exc:  # best-effort
+        logger.warning("engine_metrics_record_failed", error=str(exc))
 
 
 def record_llm_metrics(
@@ -227,10 +272,13 @@ def record_llm_metrics(
 def reset_metrics_for_tests() -> None:
     """Сбросить глобальные инструменты (изоляция тестов)."""
     global _llm_calls, _llm_tokens, _llm_cost, _llm_latency
+    global _engine_wall, _engine_deadline_exceeded
     _llm_calls = None
     _llm_tokens = None
     _llm_cost = None
     _llm_latency = None
+    _engine_wall = None
+    _engine_deadline_exceeded = None
 
 
 def get_tracer(name: str = "app.llm") -> trace.Tracer:

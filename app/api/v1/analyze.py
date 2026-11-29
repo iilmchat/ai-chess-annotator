@@ -31,6 +31,7 @@ from app.engine.pool import EnginePool
 from app.errors import EngineError
 from app.ingestion import ParsedGame, parse_pgn
 from app.motifs.models import Motif
+from app.observability import record_engine_metrics
 
 router = APIRouter(tags=["analyze"])
 
@@ -50,6 +51,12 @@ class AnalyzeRequest(BaseModel):
     )
     level: LevelName = Field(
         default="club", description="Уровень ассистента: beginner | club | gm"
+    )
+    deadline_ms: int | None = Field(
+        default=None,
+        ge=0,
+        le=60_000,
+        description="Общий бюджет анализа партии, мс; 0/None — настройка сервера",
     )
 
 
@@ -110,6 +117,13 @@ class AnalyzeResponse(BaseModel):
     analysis_level: LevelName = Field(description="Уровень, под который считался анализ")
     moves_analyzed: int = Field(ge=0)
     time_taken_ms: int = Field(ge=0)
+    engine_wall_time_ms: int = Field(
+        ge=0, description="Реальное время работы пула движков (T-137)"
+    )
+    deadline_ms: int = Field(ge=0, description="Применённый бюджет, мс (0 — без бюджета)")
+    budget_exceeded: bool = Field(
+        default=False, description="wall-clock превысил бюджет"
+    )
     summary: AnalyzeSummary
     moves: list[AnalyzedMove] = Field(
         default_factory=list,
@@ -138,8 +152,26 @@ async def analyze(
 
     parsed = parse_pgn(payload.pgn)
     pool = _engine_pool(request)
+    settings = request.app.state.settings
+    deadline_ms = (
+        payload.deadline_ms
+        if payload.deadline_ms is not None
+        else int(getattr(settings, "analyze_deadline_ms", 0))
+    )
+    engine_started = time.perf_counter()
     analyses = await pool.analyze_game_moves(
-        parsed.moves, payload.level, initial_fen=parsed.initial_fen
+        parsed.moves,
+        payload.level,
+        initial_fen=parsed.initial_fen,
+        deadline_ms=deadline_ms,
+    )
+    engine_wall_ms = int((time.perf_counter() - engine_started) * 1000)
+    budget_exceeded = deadline_ms > 0 and engine_wall_ms > deadline_ms
+    record_engine_metrics(
+        level=payload.level,
+        deadline_ms=deadline_ms,
+        engine_wall_ms=engine_wall_ms,
+        budget_exceeded=budget_exceeded,
     )
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     analysis_id = await _persist(
@@ -164,6 +196,9 @@ async def analyze(
         analysis_level=payload.level,
         moves_analyzed=len(analyses),
         time_taken_ms=elapsed_ms,
+        engine_wall_time_ms=engine_wall_ms,
+        deadline_ms=deadline_ms,
+        budget_exceeded=budget_exceeded,
         summary=_summarize(analyses),
         moves=_build_moves(parsed, analyses, payload.level),
     )

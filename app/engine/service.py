@@ -29,6 +29,7 @@ import chess
 from pydantic import ValidationError
 
 from app.config import Settings, get_settings
+from app.engine.budget import SearchBudget, plan_search_budget
 from app.engine.cache import EngineCache, EngineCacheKey, engine_fen_hash
 from app.engine.models import (
     MATE_CP_BASE,
@@ -143,6 +144,7 @@ class EngineService:
         depth: int | None = None,
         multipv: int | None = None,
         movetime_ms: int | None = None,
+        deadline_s: float | None = None,
     ) -> list[EngineLine]:
         """Проанализировать позицию и вернуть линии MultiPV.
 
@@ -153,6 +155,8 @@ class EngineService:
             depth: переопределить глубину (тесты, эксперименты).
             multipv: переопределить число линий.
             movetime_ms: переопределить лимит времени поиска.
+            deadline_s: абсолютный потолок чтения UCI (T-137); ``None`` — старое
+                поведение с запасом ``_READ_SLACK_S``.
 
         Returns:
             Линии, отсортированные по рангу MultiPV (первая — лучшая).
@@ -198,6 +202,7 @@ class EngineService:
                 depth=resolved_depth,
                 multipv=resolved_multipv,
                 movetime_ms=resolved_movetime,
+                deadline_s=deadline_s,
             )
             if self._cache is not None and cache_key is not None:
                 await self._cache.store(cache_key, lines)
@@ -228,6 +233,8 @@ class EngineService:
         level: str,
         *,
         initial_fen: str | None = None,
+        deadline_ms: int | None = None,
+        budgets: Sequence[SearchBudget] | None = None,
     ) -> list[MoveAnalysis]:
         """Прогнать партию через движок и оценить каждый полуход.
 
@@ -255,9 +262,31 @@ class EngineService:
             return []
 
         boards, played_uci = prepare_positions(moves, initial_fen=initial_fen)
-        lines_by_position = [
-            await self.analyze(position.fen(), level) for position in boards
-        ]
+        profile = resolve_profile(level)
+        if budgets is None:
+            # T-137: без пула считаем последовательно — планируем
+            # параметры каждой позиции с pool_size=1.
+            budgets = [
+                plan_search_budget(
+                    profile=profile,
+                    position_index=index,
+                    total_positions=len(boards),
+                    deadline_ms=deadline_ms or 0,
+                    pool_size=1,
+                )
+                for index in range(len(boards))
+            ]
+        lines_by_position: list[list[EngineLine]] = []
+        for position, budget in zip(boards, budgets, strict=True):
+            lines_by_position.append(
+                await self.analyze(
+                    position.fen(),
+                    level,
+                    depth=budget.depth,
+                    movetime_ms=budget.movetime_ms,
+                    deadline_s=budget.deadline_s,
+                )
+            )
         return build_move_analyses(
             moves,
             boards,
@@ -371,7 +400,13 @@ class _UciEngine:
             await process.wait()
 
     async def go(
-        self, *, fen: str, depth: int, multipv: int, movetime_ms: int
+        self,
+        *,
+        fen: str,
+        depth: int,
+        multipv: int,
+        movetime_ms: int,
+        deadline_s: float | None = None,
     ) -> list[EngineLine]:
         if not self.is_running:
             raise EngineError("Движок не запущен")
@@ -385,6 +420,9 @@ class _UciEngine:
 
         loop = asyncio.get_running_loop()
         deadline = loop.time() + movetime_ms / 1000 + _READ_SLACK_S
+        if deadline_s is not None:
+            # T-137: жёсткий потолок вместо 4-секундного «хвоста» чтения.
+            deadline = min(deadline, deadline_s)
         lines: dict[int, EngineLine] = {}
         try:
             while True:

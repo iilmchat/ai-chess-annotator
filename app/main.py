@@ -19,14 +19,17 @@ import redis.asyncio as aioredis
 import structlog
 from arq.connections import ArqRedis, RedisSettings, create_pool
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
 
 from app import __version__
 from app.admin import AdminPathNormalizer, create_admin
+from app.api.idempotency import IdempotencyMiddleware
 from app.api.ratelimit import RateLimitMiddleware, RedisRateLimiter
 from app.api.v1 import (
     admin_exports,
@@ -53,6 +56,7 @@ from app.errors import AppError, EngineError
 from app.finops import TokenBudgetMiddleware, TokenUsageTracker
 from app.i18n import localize_error_detail
 from app.llm.warmup import warmup_local_llm
+from app.logging_config import configure_logging
 from app.observability import (
     configure_metrics,
     configure_telemetry,
@@ -63,7 +67,7 @@ from app.prompts import seed_prompts, warm_prompt_cache
 from app.prompts.pubsub import watch_prompt_updates
 from app.rag.cache import RetrievalCache
 from app.rag.context import make_rag_context_builder
-from app.tracing import TraceMiddleware, current_trace_id
+from app.tracing import TraceMiddleware, current_request_id, current_trace_id
 from app.web import SPAStaticFiles
 
 logger = structlog.get_logger(__name__)
@@ -72,6 +76,8 @@ logger = structlog.get_logger(__name__)
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Создать приложение (по умолчанию — с настройками из окружения)."""
     cfg = settings or get_settings()
+    # KI-069: JSON-логи с уровнем из Settings до создания любых логгеров.
+    configure_logging(cfg)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -285,6 +291,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # считали одинаково.
         settings=cfg,
     )
+    # KI-068: идемпотентность дорогих POST — до CORS/Trace, но после
+    # TokenBudget, чтобы replay не списывал токены повторно.
+    app.add_middleware(
+        IdempotencyMiddleware,
+        protected=[
+            ("POST", f"{cfg.api_prefix}/analyze"),
+            ("POST", f"{cfg.api_prefix}/commentary"),
+            ("POST", f"{cfg.api_prefix}/chat"),
+            # НЕ добавлять /stream: SSE нельзя буферизовать.
+        ],
+        ttl_s=24 * 3600,
+        settings=cfg,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origin_list,
@@ -304,6 +323,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # сами достаём trace_id из request.state (его уже выставил TraceMiddleware
     # до входа в приложение) и добавляем X-Trace-Id к 500.
     app.add_exception_handler(Exception, _unhandled_error_handler)
+    # KI-067: 422/404/405 и голые HTTPException — тот же контракт ошибок.
+    # Узкое расхождение типизации Starlette: обработчик получает конкретный
+    # подкласс Exception, но сигнарура add_exception_handler требует Exception.
+    app.add_exception_handler(
+        RequestValidationError, _validation_error_handler  # type: ignore[arg-type]
+    )
+    app.add_exception_handler(
+        StarletteHTTPException, _http_exception_handler  # type: ignore[arg-type]
+    )
 
     # T-028: JWT-эндпоинты живут под `/auth` (вне /v1, как в постановке).
     app.include_router(auth.router, prefix="/auth")
@@ -358,6 +386,56 @@ def _app_error_handler(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(
         status_code=status,
         content={"detail": detail, "code": app_error.code},
+        headers=_correlation_headers(request),
+    )
+
+
+def _correlation_headers(request: Request) -> dict[str, str]:
+    """Эхо `X-Request-Id` для сквозной корреляции логов (KI-067)."""
+    request_id = getattr(request.state, "request_id", None) or current_request_id()
+    return {"X-Request-Id": request_id} if request_id else {}
+
+
+def _validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """422 в формате `{"detail","code"}` вместо массива loc/msg/type."""
+    errors = exc.errors()
+    first = errors[0] if errors else {}
+    location = ".".join(
+        str(part) for part in first.get("loc", ()) if part not in {"body", "query"}
+    )
+    message = str(first.get("msg", "Invalid request"))
+    detail = f"{location}: {message}" if location else message
+    return JSONResponse(
+        status_code=422,
+        content={"detail": detail, "code": "validation_error"},
+        headers=_correlation_headers(request),
+    )
+
+
+_HTTP_ERROR_CODES: dict[int, str] = {
+    400: "bad_request",
+    401: "unauthorized",
+    403: "forbidden",
+    404: "not_found",
+    405: "method_not_allowed",
+}
+
+
+def _http_exception_handler(
+    request: Request, exc: StarletteHTTPException
+) -> JSONResponse:
+    """Единый формат для HTTPException/404/405 роутинга."""
+    detail = exc.detail if isinstance(exc.detail, str) else "HTTP error"
+    code = _HTTP_ERROR_CODES.get(exc.status_code, "http_error")
+    detail = localize_error_detail(
+        code, detail, request.headers.get("accept-language")
+    )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": detail, "code": code},
+        headers={**_correlation_headers(request), **(exc.headers or {})},
     )
 
 
@@ -377,7 +455,9 @@ def _unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
         trace_id=trace_id,
         error_type=type(exc).__name__,
     )
-    headers = {"X-Trace-Id": trace_id} if trace_id else None
+    headers = _correlation_headers(request)
+    if trace_id:
+        headers["X-Trace-Id"] = trace_id
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal Server Error", "code": "internal_error"},

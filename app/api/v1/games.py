@@ -144,6 +144,9 @@ async def get_game(
         analysis_level=level.value,
         moves_analyzed=len(analyses),
         time_taken_ms=game.analysis_time_ms or 0,
+        # T-137: в старых сохранённых партиях wall-time/бюджет не записывались.
+        engine_wall_time_ms=0,
+        deadline_ms=0,
         summary=_summarize(analyses),
         moves=_build_moves(parsed, analyses, level.value),
         commentaries=[

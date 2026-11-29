@@ -214,6 +214,28 @@ def test_analyze_rejects_garbage_pgn(client: TestClient) -> None:
     assert response.json()["code"] == "invalid_pgn"
 
 
+def test_analyze_deadline_ms_is_applied_and_reported(client: TestClient) -> None:
+    """T-137: бюджет из запроса попадает в ответ и в метрику wall-time."""
+    response = client.post(
+        "/v1/analyze",
+        json={"pgn": EXAMPLE_PGN, "level": "club", "deadline_ms": 5_000},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["deadline_ms"] == 5_000
+    assert body["engine_wall_time_ms"] >= 0
+    assert isinstance(body["budget_exceeded"], bool)
+
+
+def test_analyze_rejects_negative_deadline(client: TestClient) -> None:
+    response = client.post(
+        "/v1/analyze",
+        json={"pgn": EXAMPLE_PGN, "level": "club", "deadline_ms": -1},
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+
+
 def test_analyze_rejects_empty_pgn(client: TestClient) -> None:
     response = client.post("/v1/analyze", json={"pgn": "", "level": "club"})
 

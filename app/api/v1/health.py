@@ -3,6 +3,7 @@ from typing import Literal
 
 import redis.asyncio as aioredis
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -81,3 +82,41 @@ async def health(
         "ok" if all(c.status == "ok" for c in components.values()) else "degraded"
     )
     return HealthResponse(status=overall, components=components)
+
+
+@router.get("/live", response_model=HealthResponse)
+async def live() -> HealthResponse:
+    """Liveness: процесс жив и отвечает — без проверки зависимостей (KI-066)."""
+    return HealthResponse(status="ok", components={})
+
+
+@router.get("/ready")
+async def ready(
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> JSONResponse:
+    """Readiness: БД/Redis/Stockfish готовы; LLM — опциональна.
+
+    В отличие от ``/health`` (всегда 200, статус в теле), этот эндпоинт
+    отдаёт 503 при неготовой зависимости — оркестратор снимает трафик.
+    """
+    components = {
+        "db": await _check_db(session),
+        "redis": await _check_redis(settings),
+        "stockfish": _check_stockfish(settings),
+    }
+    failed = {
+        name: component.model_dump()
+        for name, component in components.items()
+        if component.status != "ok"
+    }
+    if failed:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "Service is not ready",
+                "code": "not_ready",
+                "components": failed,
+            },
+        )
+    return JSONResponse(status_code=200, content={"status": "ok"})

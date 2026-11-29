@@ -40,7 +40,8 @@ services:
       # Наружу смотрит только reverse-proxy; API — на loopback.
       - "127.0.0.1:${API_PORT:-8000}:8000"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/v1/health"]
+      # KI-066: readiness — 503 при неготовых зависимостях, не просто 200.
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/v1/ready"]
       interval: 10s
       timeout: 5s
       retries: 12

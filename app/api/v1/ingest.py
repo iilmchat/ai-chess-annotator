@@ -11,13 +11,17 @@ from __future__ import annotations
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db.session import get_session
-from app.errors import InvalidPgnError
+from app.errors import (
+    AdminKeyNotConfiguredError,
+    InvalidAdminTokenError,
+    InvalidPgnError,
+)
 from app.rag.service import ingest_pgn_text
 
 router = APIRouter(tags=["rag"])
@@ -41,19 +45,18 @@ async def verify_admin_key(
     """Проверить админ-токен constant-time сравнением (T-031).
 
     Raises:
-        HTTPException: 503, если `ADMIN_API_KEY` не настроен; 401 — если
-            заголовок отсутствует или не совпадает.
+        AdminKeyNotConfiguredError: 503, если `ADMIN_API_KEY` не настроен.
+        InvalidAdminTokenError: 401 — заголовок отсутствует или не совпадает.
     """
     expected = get_settings().admin_api_key
     if not expected:
-        raise HTTPException(
-            status_code=503,
-            detail="ADMIN_API_KEY не настроен: ingest отключён",
+        raise AdminKeyNotConfiguredError(
+            "ADMIN_API_KEY не настроен: ingest отключён"
         )
     if x_admin_token is None or not secrets.compare_digest(
         x_admin_token, expected
     ):
-        raise HTTPException(status_code=401, detail="Invalid admin token")
+        raise InvalidAdminTokenError("Invalid admin token")
 
 
 @router.post(

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 __all__ = [
+    "AdminKeyNotConfiguredError",
     "AppError",
     "AuthError",
     "BillingAlreadySubscribedError",
@@ -32,6 +33,7 @@ __all__ = [
     "ExportLinkInvalidError",
     "ExportQueueUnavailableError",
     "ForbiddenError",
+    "InvalidAdminTokenError",
     "InvalidFenError",
     "InvalidLevelError",
     "InvalidPgnError",
@@ -63,6 +65,20 @@ class InvalidPgnError(AppError):
 
     code = "invalid_pgn"
     http_status = 400
+
+
+class AdminKeyNotConfiguredError(AppError):
+    """ADMIN_API_KEY не задан — ingest отключён (KI-067)."""
+
+    code = "admin_api_key_not_configured"
+    http_status = 503
+
+
+class InvalidAdminTokenError(AppError):
+    """Неверный X-Admin-Token (KI-067)."""
+
+    code = "invalid_admin_token"
+    http_status = 401
 
 
 class InvalidFenError(AppError):

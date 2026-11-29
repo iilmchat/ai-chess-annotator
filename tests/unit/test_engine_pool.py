@@ -57,6 +57,7 @@ async def test_analyze_positions_is_parallel_and_ordered(
         depth: int | None = None,
         multipv: int | None = None,
         movetime_ms: int | None = None,
+        deadline_s: float | None = None,
     ) -> list[EngineLine]:
         state["active"] += 1
         state["max_active"] = max(state["max_active"], state["active"])

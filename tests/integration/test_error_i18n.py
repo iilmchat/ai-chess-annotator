@@ -112,6 +112,24 @@ def _bearer(user: User) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def test_validation_error_has_unified_shape(client: TestClient) -> None:
+    """KI-067: 422 — тот же контракт `{"detail","code"}` + trace-id."""
+    response = client.post("/auth/login", json={})
+    assert response.status_code == 422
+    body = response.json()
+    assert body["code"] == "validation_error"
+    assert isinstance(body["detail"], str) and body["detail"]
+    assert "X-Trace-Id" in response.headers
+
+
+def test_not_found_has_unified_shape(client: TestClient) -> None:
+    response = client.get("/v1/definitely-missing")
+    assert response.status_code == 404
+    body = response.json()
+    assert body["code"] == "not_found"
+    assert isinstance(body["detail"], str)
+
+
 def test_unverified_user_error_localized_to_english(
     client: TestClient,
 ) -> None:

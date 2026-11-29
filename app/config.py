@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -186,6 +186,9 @@ class Settings(BaseSettings):
     stockfish_port: int | None = None
     #: Число параллельных процессов Stockfish (KI-014 / SPEC §9).
     engine_pool_size: int = 4
+    #: T-137: общий бюджет анализа партии, мс. 0 — прежнее поведение
+    #: (профиль уровня без деградации глубины/времени).
+    analyze_deadline_ms: int = Field(default=0, ge=0)
     #: Кэш результатов Stockfish по позиции (T-108): ключ — позиция +
     #: версия движка + depth/multipv, TTL — `ENGINE_CACHE_TTL_DAYS`.
     engine_cache_enabled: bool = True

@@ -79,7 +79,14 @@ jobs:
           # Пакет Ubuntu `stockfish` кладёт бинарник в /usr/games, а дефолт
           # приложения — /usr/bin/stockfish (иначе 500 engine_not_found).
           STOCKFISH_PATH: /usr/games/stockfish
-        run: pytest -q
+        run: pytest -q --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=80
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          retention-days: 7
 
   frontend:
     runs-on: ubuntu-latest
