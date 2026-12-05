@@ -219,13 +219,27 @@ def test_parse_pgn_illegal_move_raises() -> None:
         parse_pgn("1. e5 e4 *")
 
 
-@pytest.mark.xfail(
-    reason="KI-012: python-chess молча обрывает разбор на неизвестном токене",
-    strict=True,
-)
 def test_parse_pgn_unknown_token_is_rejected() -> None:
-    with pytest.raises(InvalidPgnError):
+    """KI-012: неизвестный токен не должен «тихо» укорачивать партию."""
+    with pytest.raises(InvalidPgnError, match="нераспознанный токен"):
         parse_pgn("1. e4 e5 2. Zz9 *")
+
+
+@pytest.mark.parametrize(
+    "pgn",
+    [
+        "1. e4 e5 2. Nf3 Nc6 1/2-1/2",
+        "1.e4 e5 2.Nf3 Nc6 *",
+        "1. e4 {комментарий} e5 2. Nf3 $1 Nc6 *",
+        "1. e4 (1. d4 d5) 1... e5 2. Nf3 Nc6 *",
+        '[Event "Test"]\n[Site "A]B"]\n\n1. e4 e5 2. Nf3 Nc6 1-0',
+        "1. e4 e5 2. Nf3 Nc6 1-0",
+        "1. e4 e5 ; комментарий до конца строки\n2. Nf3 Nc6 *",
+    ],
+)
+def test_parse_pgn_known_movetext_is_accepted(pgn: str) -> None:
+    """Валидация KI-012 не должна отвергать легальный movetext."""
+    assert parse_pgn(pgn).moves
 
 
 # --- parse_fen ------------------------------------------------------------

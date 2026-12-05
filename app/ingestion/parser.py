@@ -18,15 +18,15 @@
 
 * читается только **первая** партия в PGN (batch-ingest — T-017);
 * варианты (variations) игнорируются — берётся mainline;
-* `python-chess` **молча останавливается** на нераспознанном токене
-  (например, ``2. Zz9``) и возвращает укороченную партию без ошибок —
-  валидация «до конца ли прочитан PGN» появится вместе со строгим
-  ingest-ом (KI-012).
+* нераспознанные токены movetext-а отклоняются: `python-chess` молча
+  останавливается на них (``2. Zz9``), поэтому перед разбором выполняется
+  проверка «весь movetext покрыт известными токенами» (KI-012).
 """
 
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Sequence
 from typing import Final
 
@@ -74,6 +74,57 @@ PIECE_VALUES: Final[dict[int, int]] = {
 
 #: Значения заголовков PGN, которые означают «не задано».
 _EMPTY_HEADERS: Final[frozenset[str]] = frozenset({"", "?", "??", "????.??.??"})
+
+#: Строка заголовка PGN (`[Tag "value"]`); `]` внутри кавычек допустим.
+_HEADER_LINE: Final[re.Pattern[str]] = re.compile(
+    r'^[ \t]*\[[A-Za-z0-9_]+[ \t]+"(?:[^"\\]|\\.)*"\][ \t]*$',
+    re.MULTILINE,
+)
+_BRACE_COMMENT: Final[re.Pattern[str]] = re.compile(r"\{[^{}]*\}", re.DOTALL)
+_LINE_COMMENT: Final[re.Pattern[str]] = re.compile(r";[^\n]*")
+_ESCAPE_LINE: Final[re.Pattern[str]] = re.compile(r"^%.*$", re.MULTILINE)
+#: Легальные промежутки между токенами: пробелы, номера ходов (`1.`, `1...`)
+#: и суффиксы шаха/мата (`+`, `#`), которые MOVETEXT_REGEX не включает в SAN.
+_MOVETEXT_GAP: Final[re.Pattern[str]] = re.compile(
+    r"(?:\s+|\d+\.(?:\.\.)?\s*|[+#]+)+"
+)
+
+
+def _unknown_token(gap: str) -> str:
+    parts = gap.split()
+    return parts[0] if parts else gap.strip()
+
+
+def _ensure_movetext_fully_understood(pgn_string: str) -> None:
+    """Отклонить PGN, где `python-chess` молча оборвал бы разбор (KI-012).
+
+    `chess.pgn.read_game` останавливается на первом токене, который не
+    похож на SAN/NAG/результат/комментарий, и возвращает укороченную
+    партию без ошибок. Поэтому весь movetext (без заголовков, комментариев
+    и `%`-строк) должен состоять из токенов, которые находит
+    :data:`chess.pgn.MOVETEXT_REGEX`, плюс номера ходов.
+    """
+    text = _HEADER_LINE.sub(" ", pgn_string)
+    text = _BRACE_COMMENT.sub(" ", text)
+    text = _LINE_COMMENT.sub(" ", text)
+    text = _ESCAPE_LINE.sub(" ", text)
+
+    position = 0
+    for match in chess.pgn.MOVETEXT_REGEX.finditer(text):
+        gap = text[position : match.start()]
+        if gap and _MOVETEXT_GAP.fullmatch(gap) is None:
+            raise InvalidPgnError(
+                "PGN содержит нераспознанный токен movetext: "
+                f"{_unknown_token(gap)!r}"
+            )
+        position = match.end()
+
+    tail = text[position:]
+    if tail and _MOVETEXT_GAP.fullmatch(tail) is None:
+        raise InvalidPgnError(
+            "PGN содержит нераспознанный токен movetext: "
+            f"{_unknown_token(tail)!r}"
+        )
 
 
 def parse_fen(fen_string: str) -> chess.Board:
@@ -129,6 +180,8 @@ def parse_pgn(pgn_string: str) -> ParsedGame:
         raise InvalidPgnError("PGN должен быть строкой")
     if not pgn_string.strip():
         raise InvalidPgnError("PGN пуст: нет ни заголовков, ни ходов")
+
+    _ensure_movetext_fully_understood(pgn_string)
 
     game = chess.pgn.read_game(io.StringIO(pgn_string))
     if game is None:

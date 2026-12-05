@@ -83,7 +83,7 @@
 
 | Артефакт | Что внутри |
 | :--- | :--- |
-| [../tests/](../tests/) | `test_health.py`, `test_models.py` — healthcheck и схема БД (итерация 1) |
+| [../tests/](../tests/) | `tests/integration/test_health.py` — healthcheck; `tests/unit/test_schema_metadata.py` и `tests/integration/test_schema_db.py` — схема БД (итерация 1; структура приведена к RULES §4.3 в итерации 75) |
 | [../tests/unit/test_ingestion.py](../tests/unit/test_ingestion.py) | 33 теста ingestion: PGN/FEN, ECO, фазы, флаги хода, ошибки, повторы (T-007) |
 | [../tests/unit/test_engine.py](../tests/unit/test_engine.py) | 27 тестов движка: классификация, профили, ошибки, интеграция с Stockfish (T-008) |
 | [../tests/unit/test_engine_pool.py](../tests/unit/test_engine_pool.py) | 7 тестов пула: параллелизм, порядок, ошибки, закрытие (T-009) |
