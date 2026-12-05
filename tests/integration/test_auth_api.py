@@ -449,11 +449,14 @@ def test_login_of_inactive_user_returns_403() -> None:
 
 
 def test_login_timing_does_not_reveal_email_existence() -> None:
-    """KI-043: время 401 не зависит от того, зарегистрирован ли email.
+    """KI-043/KI-078: время 401 не зависит от того, зарегистрирован ли email.
 
-    Порог намеренно широкий (медианы по 7 запросам отличаются не более чем в
-    2 раза, обе медленнее 5 мс), чтобы тест не был флаки на загруженной
-    машине: Argon2id с параметрами по умолчанию занимает десятки мс.
+    Порог намеренно широкий (медианы по 21 запросу отличаются не более чем
+    в 2 раза, обе медленнее 5 мс). 21 сэмпл и чередование порядка веток
+    сглаживают выбросы планировщика: при 7 запросах медиана под нагрузкой
+    уходила за 2x из-за тяжёлого хвоста, хотя dummy-Argon2id выполнялся.
+    Структурная гарантия (одинаковые параметры dummy и реального хеша) —
+    в unit-тесте `test_dummy_password_hash_has_same_argon2_parameters`.
     """
     existing_email = _email()
     samples: dict[str, list[float]] = {"existing": [], "unknown": []}
@@ -461,16 +464,22 @@ def test_login_timing_does_not_reveal_email_existence() -> None:
         with _client() as client:
             _register(client, existing_email)
             # Прогрев: первый Argon2 в пуле потоков и соединения БД.
-            for warmup_email in (existing_email, _email()):
-                client.post(
-                    "/auth/login",
-                    json={"email": warmup_email, "password": WRONG_PASSWORD},
-                )
-            for _ in range(7):
-                for kind, email in (
+            for _ in range(2):
+                for warmup_email in (existing_email, _email()):
+                    client.post(
+                        "/auth/login",
+                        json={"email": warmup_email, "password": WRONG_PASSWORD},
+                    )
+            for index in range(21):
+                branches = [
                     ("existing", existing_email),
                     ("unknown", _email()),
-                ):
+                ]
+                # Чередуем порядок: второй запрос в паре не должен всегда
+                # платить за кэш/аллокатор после первого Argon2.
+                if index % 2:
+                    branches.reverse()
+                for kind, email in branches:
                     started = time.perf_counter()
                     response = client.post(
                         "/auth/login",
