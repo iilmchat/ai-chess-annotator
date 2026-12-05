@@ -428,7 +428,15 @@ def test_create_job_runs_and_downloads(
     jobs_cleanup: int,
 ) -> None:
     headers = _bearer(settings, users, "admin")
-    response = _create_job(client, headers, level="club")
+    # Точная дата сида изолирует выборку от правок real-backend E2E в общей
+    # dev-БД: `level=club` без даты захватывает и их (KI-077).
+    response = _create_job(
+        client,
+        headers,
+        level="club",
+        date_from="2020-05-05",
+        date_to="2020-05-05",
+    )
     assert response.status_code == 202, response.text
     body = response.json()
     assert body["status"] == "queued"
@@ -636,7 +644,11 @@ def test_job_writes_audit_record(
 ) -> None:
     before = asyncio.run(_max_audit_id())
     job_id = _create_job(
-        client, _bearer(settings, users, "admin"), level="club"
+        client,
+        _bearer(settings, users, "admin"),
+        level="club",
+        date_from="2020-05-05",
+        date_to="2020-05-05",
     ).json()["id"]
     _drain_queue(client, settings)
     _await_job_status(job_id, "done")

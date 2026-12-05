@@ -59,6 +59,11 @@ ORIGINAL_GM = "Гроссмейстерский черновик."
 EDITED_GM = "Исправленный гроссмейстерский комментарий."
 CLUB_DATE = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
 GM_DATE = datetime(2020, 5, 5, 9, 0, tzinfo=UTC)
+# Точные дни сидов: тесты фильтруют выборку по ним, а не по всей таблице
+# `edits`. В общей dev-БД остаются правки от real-backend E2E, поэтому
+# `level=club` без даты не изолирует seeded-данные (KI-077).
+CLUB_DAY = CLUB_DATE.date().isoformat()
+GM_DAY = GM_DATE.date().isoformat()
 
 
 def _db_available() -> bool:
@@ -349,7 +354,8 @@ def test_export_v2_streams_fact_sheet_dataset(
     seeded: dict[str, int],
 ) -> None:
     response = client.get(
-        "/v1/admin/exports/edits.jsonl?level=club",
+        "/v1/admin/exports/edits.jsonl?level=club"
+        f"&date_from={CLUB_DAY}&date_to={CLUB_DAY}",
         headers=_bearer(settings, users, "admin"),
     )
     assert response.status_code == 200, response.text
@@ -611,7 +617,10 @@ def test_export_audit_actor_from_admin_cookie_session(
     """Кнопка из админки: актор — парольная сессия, а не JWT."""
     _login_admin(client)
     before = asyncio.run(_max_audit_id())
-    response = client.get("/v1/admin/exports/edits.jsonl?level=club")
+    response = client.get(
+        "/v1/admin/exports/edits.jsonl?level=club"
+        f"&date_from={CLUB_DAY}&date_to={CLUB_DAY}"
+    )
     assert response.status_code == 200, response.text
 
     audit = _await_export_audit(before)

@@ -1,6 +1,6 @@
 # PROMPT_CURRENT — актуальные системные инструкции
 
-> **Версия:** 2.4 · **Синхронизировано:** 2026-12-05 (итерация 72, board a11y)
+> **Версия:** 2.4 · **Синхронизировано:** 2026-12-05 (итерация 73, изоляция тестов)
 > **Источник:** `docs/development/PROMPT_FOR_DSH.md` (копия 1:1, ниже — без
 > изменений) + метрики и правила текущей итерации.
 >
@@ -13,7 +13,7 @@
 
 | Показатель | Значение | Проверка |
 | :--- | :--- | :--- |
-| Итерация | 72 — Board a11y (KI-075: собственный рендер доски, `aria-label` клеток, axe без исключений) |
+| Итерация | 73 — изоляция тестов экспорта (KI-077: `date_from`/`date_to` сида) |
 | Backend-тесты | 1560 passed + 17 skipped + 1 xfailed (локально, итерация 71) | `pytest -q` |
 | Frontend-тесты | 260 passed (33 файла; unit + component + pages; jsdom) | `pnpm --dir web test` |
 | `ruff check .` | 0 ошибок | CI job `backend` |
@@ -21,7 +21,7 @@
 | Миграции | 15 ревизий, head `f2b3c4d5e6a7`, 16 таблиц | `alembic current`, `alembic check` |
 | Frontend build | `pnpm --dir web build` — ✓; coverage `web/src` 72.86% (порог 60%) | `pnpm --dir web build`, `test:coverage` |
 | Healthcheck | `/v1/live` (200), `/v1/ready` (200/503); prod healthcheck → `/ready` | `GET /v1/live`, `/v1/ready` |
-| Открытых KI | 79 всего: 22 Open, 57 Closed (KI-076…KI-078, KI-060 и др.) | `docs/KNOWN_ISSUES.md` |
+| Открытых KI | 79 всего: 21 Open, 58 Closed (KI-076, KI-078, KI-060 и др.) | `docs/KNOWN_ISSUES.md` |
 
 ---
 
