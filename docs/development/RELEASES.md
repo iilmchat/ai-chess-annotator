@@ -4561,6 +4561,55 @@ v4 — LoRA/PEFT на **489 чистых записях DeepSeek**, экспор
 - Остаются low-KI 001…016, 042, 052, 056, 059 (внешние/крупные);
   реестр — 17 Open / 62 Closed.
 
+---
+
+## Итерация 76 — TCP-транспорт движка (KI-013)
+
+**Дата:** 2026-12-06
+**Статус:** ✅ завершена; версия не поднималась (изменения в `Unreleased`).
+**Ветка:** продолжение `main` после итерации 75 (`591cb01`).
+
+### Что сделано
+
+- [x] **KI-013:** создан `app/engine/transport.py`:
+  `LocalUciTransport` (subprocess) и `TcpUciTransport`
+  (`asyncio.open_connection`, `STOCKFISH_PORT` или 5000), общий протокол
+  `UciTransport` с `open/close/send/readline/is_open`.
+- [x] `EngineService` выбирает транспорт по `STOCKFISH_HOST`; UCI-сессия
+  (handshake `id name`/`uciok`, `go`, таймауты, перезапуск) общая и не
+  знает о транспорте.
+- [x] `EnginePool` автоматически работает по TCP: каждое соединение
+  `socat ... fork` даёт отдельный процесс Stockfish.
+- [x] Ошибки: connection refused/таймаут → `EngineNotFoundError`,
+  EOF/разрыв → `EngineError`; сообщение про «KI-013 не реализован» убрано.
+- [x] 6 тестов `tests/unit/test_engine_transport.py` на локальном
+  UCI-эмуляторе: handshake, MultiPV-ответ, `id name`, refused, EOF,
+  закрытое состояние, отсутствующий локальный бинарник.
+
+### Что не сделано и почему
+
+- Библиотека `stockfish` (py) остаётся неиспользуемой: не отдаёт PV-линии
+  и управляемые таймауты; удаление — отдельная косметическая задача.
+- Healthcheck не делает живой TCP-probe (`tcp-mode (not probed)`):
+  доступность движка проверяется деплоем/мониторингом.
+- Переподключение при обрыве — ленивое: следующий запрос поднимает канал
+  заново; фонового keep-alive нет (для UCI-over-TCP он не нужен).
+- Живой VPS-деплой не проверялся — T-123/KI-076 остаётся внешним блокером.
+
+### Метрики
+
+- **Backend:** 1568 passed + 6 новых = **1574 passed**, 17 skipped,
+  0 xfailed (локально).
+- `tests/unit/test_engine.py` + `test_engine_transport.py` — 33 passed.
+- `ruff check` изменённых файлов — 0; `mypy app` — 0 (strict, 100 файлов).
+- Frontend не менялся: 260 passed, coverage 72.86%.
+
+### Что дальше
+
+- KI-076 — после доступа к VPS; T-104b — добучение v4-7B.
+- Остаются low-KI 001…016, 042, 052, 056, 059; реестр —
+  16 Open / 63 Closed.
+
 
 
 

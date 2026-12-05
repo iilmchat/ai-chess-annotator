@@ -10,9 +10,13 @@
   работает напрямую, без `to_thread` и без GIL-конкуренции за одним
   процессом.
 
-Один процесс Stockfish на `EngineService`; запросы сериализуются
-`asyncio.Lock`, потому что UCI-сессия — однопоточная. При таймауте процесс
-убивается и поднимается заново на следующем запросе.
+Один канал Stockfish на `EngineService`; запросы сериализуются
+`asyncio.Lock`, потому что UCI-сессия — однопоточная. При таймауте канал
+закрывается и поднимается заново на следующем запросе.
+
+Транспорт выбирается по настройкам: `STOCKFISH_HOST` → UCI-over-TCP
+(`app.engine.transport.TcpUciTransport`, KI-013), иначе — локальный
+процесс (`LocalUciTransport`). Логика UCI-сессии общая.
 """
 
 from __future__ import annotations
@@ -36,6 +40,12 @@ from app.engine.models import (
     EngineLine,
     MoveAnalysis,
     MoveClassification,
+)
+from app.engine.transport import (
+    DEFAULT_TCP_PORT,
+    LocalUciTransport,
+    TcpUciTransport,
+    UciTransport,
 )
 from app.errors import (
     EngineError,
@@ -63,8 +73,6 @@ _READ_SLACK_S: Final[float] = 4.0
 _UCI_STARTUP_S: Final[float] = 15.0
 #: Сколько ждать `readyok` после смены опций.
 _READY_S: Final[float] = 5.0
-#: Сколько ждать завершения процесса при закрытии.
-_SHUTDOWN_S: Final[float] = 2.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -320,7 +328,7 @@ class EngineService:
         if self._engine is not None and self._engine.is_running:
             return self._engine
 
-        engine = _UciEngine(self.executable_path)
+        engine = _UciEngine(self._build_transport())
         try:
             await engine.start()
         except BaseException:
@@ -329,19 +337,27 @@ class EngineService:
         self._engine = engine
         return engine
 
+    def _build_transport(self) -> UciTransport:
+        """Выбрать TCP (``STOCKFISH_HOST``) или локальный процесс (KI-013)."""
+        host = (self._settings.stockfish_host or "").strip()
+        if host:
+            return TcpUciTransport(
+                host, self._settings.stockfish_port or DEFAULT_TCP_PORT
+            )
+        return LocalUciTransport(self.executable_path)
+
 
 class _UciEngine:
-    """Минимальный UCI-клиент: один процесс, один поиск за раз."""
+    """Минимальный UCI-клиент: один канал, один поиск за раз."""
 
-    def __init__(self, executable: Path) -> None:
-        self._executable = executable
-        self._process: asyncio.subprocess.Process | None = None
+    def __init__(self, transport: UciTransport) -> None:
+        self._transport = transport
         #: UCI `id name` (например, ``Stockfish 17``) — версия для кэша (T-108).
         self._name: str | None = None
 
     @property
     def is_running(self) -> bool:
-        return self._process is not None and self._process.returncode is None
+        return self._transport.is_open
 
     @property
     def name(self) -> str:
@@ -349,18 +365,7 @@ class _UciEngine:
         return self._name or "stockfish"
 
     async def start(self) -> None:
-        try:
-            self._process = await asyncio.create_subprocess_exec(
-                str(self._executable),
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL,
-            )
-        except OSError as exc:
-            self._process = None
-            raise EngineNotFoundError(
-                f"Не удалось запустить Stockfish ({self._executable}): {exc}"
-            ) from exc
+        await self._transport.open()
         await self._send("uci")
         await self._read_uci_handshake()
 
@@ -383,21 +388,7 @@ class _UciEngine:
                 return
 
     async def close(self) -> None:
-        process = self._process
-        self._process = None
-        if process is None:
-            return
-        try:
-            if process.stdin is not None and not process.stdin.is_closing():
-                process.stdin.write(b"quit\n")
-                await process.stdin.drain()
-        except (BrokenPipeError, ConnectionResetError, RuntimeError):
-            pass
-        try:
-            await asyncio.wait_for(process.wait(), timeout=_SHUTDOWN_S)
-        except TimeoutError:
-            process.kill()
-            await process.wait()
+        await self._transport.close()
 
     async def go(
         self,
@@ -451,23 +442,10 @@ class _UciEngine:
         return [lines[rank] for rank in sorted(lines)]
 
     async def _send(self, command: str) -> None:
-        process = self._require_process()
-        if process.stdin is None:
-            raise EngineError("stdin движка закрыт")
-        try:
-            process.stdin.write((command + "\n").encode("ascii"))
-            await process.stdin.drain()
-        except (BrokenPipeError, ConnectionResetError) as exc:
-            raise EngineError(f"Движок разорвал соединение: {exc}") from exc
+        await self._transport.send(command)
 
     async def _readline(self) -> str:
-        process = self._require_process()
-        if process.stdout is None:
-            raise EngineError("stdout движка закрыт")
-        raw = await process.stdout.readline()
-        if raw == b"":
-            raise EngineError("Stockfish неожиданно завершился (EOF)")
-        return raw.decode("utf-8", errors="replace").strip()
+        return await self._transport.readline()
 
     async def _expect(self, token: str, *, timeout_s: float) -> None:
         loop = asyncio.get_running_loop()
@@ -481,11 +459,6 @@ class _UciEngine:
             line = await asyncio.wait_for(self._readline(), timeout=remaining)
             if line == token:
                 return
-
-    def _require_process(self) -> asyncio.subprocess.Process:
-        if self._process is None:
-            raise EngineError("Движок не запущен")
-        return self._process
 
 
 def _resolve_stockfish_path(settings: Settings) -> Path:
@@ -501,7 +474,10 @@ def _resolve_stockfish_path(settings: Settings) -> Path:
 
     hint = ""
     if settings.stockfish_host:
-        hint = " Задан STOCKFISH_HOST, но TCP-режим движка пока не реализован (KI-013)."
+        hint = (
+            " Задан STOCKFISH_HOST, но локальный бинарник не найден; "
+            "проверьте доступность TCP-движка."
+        )
     raise EngineNotFoundError(
         f"Stockfish не найден: {raw!r}. Укажите STOCKFISH_PATH (KI-006).{hint}"
     )

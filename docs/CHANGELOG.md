@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **KI-013:** UCI-транспорт вынесен в `app/engine/transport.py`:
+  `LocalUciTransport` (локальный процесс) и `TcpUciTransport`
+  (UCI-over-TCP, `STOCKFISH_HOST`/`STOCKFISH_PORT`, порт по умолчанию
+  5000). `EngineService` и `EnginePool` выбирают транспорт по настройкам;
+  UCI-сессия, таймауты и перезапуск общие.
+
 ### Security
 
 - **KI-063:** единый SSRF-защищённый клиент для исходящих HTTP-запросов

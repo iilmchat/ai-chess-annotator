@@ -1,6 +1,6 @@
 # PROMPT_CURRENT — актуальные системные инструкции
 
-> **Версия:** 2.4 · **Синхронизировано:** 2026-12-05 (итерация 75, low-KI батч)
+> **Версия:** 2.4 · **Синхронизировано:** 2026-12-06 (итерация 76, TCP-транспорт движка)
 > **Источник:** `docs/development/PROMPT_FOR_DSH.md` (копия 1:1, ниже — без
 > изменений) + метрики и правила текущей итерации.
 >
@@ -13,15 +13,15 @@
 
 | Показатель | Значение | Проверка |
 | :--- | :--- | :--- |
-| Итерация | 75 — low-KI батч (KI-012 movetext, KI-010 структура тестов, KI-007 README) |
-| Backend-тесты | 1568 passed + 17 skipped + 0 xfailed (локально, итерация 75) | `pytest -q` |
+| Итерация | 76 — TCP-транспорт движка (KI-013: `app/engine/transport.py`) |
+| Backend-тесты | 1574 passed + 17 skipped + 0 xfailed (локально, итерация 76) | `pytest -q` |
 | Frontend-тесты | 260 passed (33 файла; unit + component + pages; jsdom) | `pnpm --dir web test` |
 | `ruff check .` | 0 ошибок | CI job `backend` |
 | `mypy app` | 0 ошибок (strict), 100 файлов | CI job `backend` |
 | Миграции | 15 ревизий, head `f2b3c4d5e6a7`, 16 таблиц | `alembic current`, `alembic check` |
 | Frontend build | `pnpm --dir web build` — ✓; coverage `web/src` 72.86% (порог 60%) | `pnpm --dir web build`, `test:coverage` |
 | Healthcheck | `/v1/live` (200), `/v1/ready` (200/503); prod healthcheck → `/ready` | `GET /v1/live`, `/v1/ready` |
-| Открытых KI | 79 всего: 17 Open, 62 Closed (KI-076, KI-060, low-KI 001…016/042/052/056/059) | `docs/KNOWN_ISSUES.md` |
+| Открытых KI | 79 всего: 16 Open, 63 Closed (KI-076, KI-060, low-KI 001…016/042/052/056/059) | `docs/KNOWN_ISSUES.md` |
 
 ---
 
