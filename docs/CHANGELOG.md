@@ -6,7 +6,19 @@
 
 ## [Unreleased]
 
-_(нет изменений после v1.6.0)_
+### Security
+
+- **KI-063:** единый SSRF-защищённый клиент для исходящих HTTP-запросов
+  (`app/security/safe_http.py`): проверка всех A/AAAA, блокировка
+  приватных/loopback-адресов, DNS pinning и allowlist
+  `OUTBOUND_ALLOWED_HOSTS`; LLM и embeddings используют
+  `create_safe_async_client` (без прокси из окружения).
+- **KI-064:** `X-Forwarded-For` учитывается только при
+  `TRUST_FORWARDED_FOR=true` (rate limit, аудит); `X-User-Id` больше не
+  доверяется — актор аудита берётся из проверенного JWT/сессии.
+- **KI-065:** production fail-fast: обязательны `AUTH_COOKIE_SECURE=true`
+  и случайный `POSTGRES_PASSWORD`; prod-compose требует пароль без
+  dev-дефолта.
 
 ## [1.6.0] - 2026-11-29
 

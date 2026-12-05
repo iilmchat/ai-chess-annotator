@@ -4321,4 +4321,54 @@ v4 — LoRA/PEFT на **489 чистых записях DeepSeek**, экспор
 - После доступа к VPS — T-123/KI-076.
 - KI-063…KI-065, KI-075, KI-077 — отдельные задачи; T-104b — добучение.
 
+---
+
+## Итерация 71 — Security Hardening (KI-063, KI-064, KI-065)
+
+**Дата:** 2026-12-05
+**Статус:** ✅ завершена; версия не поднималась (патчи в `Unreleased`).
+**Ветка:** `iter/71-security-hardening` (от `main` @ `37a2311`).
+
+### Что сделано
+
+- [x] **KI-063:** `app/security/safe_http.py` — единый SSRF-защищённый
+  транспорт: резолвинг всех A/AAAA, блокировка приватных/loopback-адресов,
+  DNS pinning (подключение к проверенному IP, исходные `Host`/SNI),
+  allowlist `OUTBOUND_ALLOWED_HOSTS`, `trust_env=False`. LLM
+  (`openai_client.py`) и embeddings (`rag/embedder.py`) создают клиентов
+  только через `create_safe_async_client`.
+- [x] **KI-064:** `RateLimitMiddleware` и `audit.client_ip` учитывают
+  `X-Forwarded-For` только при `TRUST_FORWARDED_FOR=true`; `X-User-Id`
+  больше не читается. `get_current_user`/`get_current_user_optional`
+  кладут пользователя в `request.state.user`, аудит пишет `jwt:<id>`.
+- [x] **KI-065:** prod-валидатор требует `AUTH_COOKIE_SECURE=true` и
+  `POSTGRES_PASSWORD` ≥ 16 символов, отличный от dev-плейсхолдеров;
+  `docker-compose.prod.yml` задаёт `AUTH_COOKIE_SECURE: "true"` и
+  `${POSTGRES_PASSWORD:?…}` без дефолта.
+
+### Что не сделано и почему
+
+- Редиректы: `httpx` их не следует по умолчанию; при включении каждый
+  редирект проходит тот же транспорт и проверяется заново.
+- `OTEL_ENABLED` не форсируется в prod: observability-стек опционален и не
+  является security-контролем.
+- Живой VPS-деплой не проверялся — T-123/KI-076 остаётся внешним блокером.
+
+### Метрики
+
+- **Backend:** 1560 passed, 17 skipped, 1 xfailed (локально; +23 теста):
+  `test_safe_http.py` (13), `test_request_identity.py` (6),
+  `test_config_security.py` (+3), `test_rate_limit.py` (+1).
+- `ruff` — 0; `mypy app` — 0 (strict, 100 файлов).
+- **Frontend:** без изменений — 251 passed, coverage 71.74%.
+- Smoke: `app.main` импортируется; `resolve_and_validate` публичного IP —
+  ok; `docker compose config` с `POSTGRES_PASSWORD` показывает
+  `AUTH_COOKIE_SECURE: "true"`.
+
+### Что дальше
+
+- KI-075 (a11y доски), KI-077 (изоляция тестов), KI-078 (timing flake).
+- KI-076 — после доступа к VPS; T-104b — добучение v4-7B.
+
+
 

@@ -81,9 +81,9 @@
 | KI-060 | Open (частично исправлен) | Med | llm, training, dataset | Языковой дрейф LoRA 7B (`qwen-7b-tokenizer`): в комментарии появляется китайский текст; средняя 3.33/10, переобучение на узком шумном golden-датасете. **Итерация 49:** CJK-детектор в `semantic.py` + retry/вырезание в сервисе, `build_gold_dataset_v2.py` (DeepSeek). **Итерация 52:** на v3-PGN (50 PGN-партий DeepSeek) — **0.00% CJK (0/3)**, средняя **3.67/10**. **Итерация 53:** буферизующий CJK-фильтр в SSE комментария (`CjkStreamBuffer`) — иероглифы не попадают в `delta`, legacy cache-hit очищается. **Итерация 57:** тот же фильтр вынесен в общий `app/streaming.py` и подключён в chat-SSE (`app/chat/streaming.py`); стриминговый остаток KI-060 закрыт. **Итерация 66:** v4-7B на RTX 3060 12 GB — **3.20/10** (baseline v3 3.60, Δ −0.40), **CJK 0/5 после пост-фильтра** (один ответ дал `commentary_cjk_stripped`). Остаётся Open: диапазон только U+4E00–9FFF, порог 7/10 и ориентир 4.40/10 не взяты |
 | KI-061 | **Closed** | Med | llm, dataset, training | Format mismatch: v2-FEN учился на упрощённом FEN-пакете, а инференс использует полный PGN-пакет → выдуманные ходы и путаница. **Закрыт в итерации 52:** v3-PGN обучен на 50 PGN-партиях DeepSeek в том же формате, что инференс; 3.67/10 (+1.00 к v2-FEN), галлюцинации снизились |
 | KI-062 | **Closed** | **Critical** | api, docs, compliance | GDPR-эндпоинты (`DELETE /v1/users/me`, `GET /v1/users/me/export`) описаны в `SPEC.md:299-300,345-349` как реализованные, но в `app/api/v1/users.py:74` был только `/usage`. **Закрыт в итерации 67 (T-139):** оба эндпоинта + download по подписанной ссылке, 10 тестов, аудит удаления; SPEC↔код снова согласованы |
-| KI-063 | Open | High | llm, security | Нет единого `SafeHttpClient`: `httpx.AsyncClient` создаётся напрямую в `openai_client.py:391` и `rag/embedder.py:175`, без DNS-валидации/rebinding и allowlist (RULES §7.4) |
-| KI-064 | Open | High | api, audit, finops | `X-Forwarded-For`/`X-User-Id` безусловно доверяются в `audit.py:202-223` и `ratelimit.py:159-168`, тогда как FinOps учитывает `TRUST_FORWARDED_FOR` |
-| KI-065 | Open | High | auth, deploy | `AUTH_COOKIE_SECURE=false` по умолчанию (`config.py:41`) и не переопределён в prod; `POSTGRES_PASSWORD` дефолтится в `chess_dev_password` (compose:21,90) — нет fail-fast |
+| KI-063 | **Closed** | High | llm, security | Нет единого `SafeHttpClient`: исходящие запросы шли напрямую, без DNS-проверок. **Закрыт в итерации 71:** `app/security/safe_http.py` — проверка всех A/AAAA, блокировка приватных адресов, DNS pinning, allowlist `OUTBOUND_ALLOWED_HOSTS`; LLM/embeddings через `create_safe_async_client` |
+| KI-064 | **Closed** | High | api, audit, finops | `X-Forwarded-For`/`X-User-Id` безусловно доверялись в `audit.py` и `ratelimit.py`. **Закрыт в итерации 71:** XFF только при `TRUST_FORWARDED_FOR=true`; актор — из `request.state.user` (JWT) или admin-сессии, `X-User-Id` больше не читается |
+| KI-065 | **Closed** | High | auth, deploy | `AUTH_COOKIE_SECURE=false` и dev-пароль БД могли уехать в prod. **Закрыт в итерации 71:** prod-валидатор требует `AUTH_COOKIE_SECURE=true` и случайный `POSTGRES_PASSWORD`; prod-compose задаёт cookie-флаг и требует пароль через `${POSTGRES_PASSWORD:?…}` |
 | KI-066 | **Closed** | High | api, deploy | `/v1/health` всегда отдавал 200. **Закрыт в итерации 68:** `/v1/live` (процесс) и `/v1/ready` (БД/Redis/Stockfish) с 503 при неготовности; prod healthcheck переключён на `/ready` |
 | KI-067 | **Closed** | High | api | **Закрыт в итерации 68:** обработчики `RequestValidationError`/`StarletteHTTPException` → `{"detail","code"}`, эхо `X-Request-Id`; `/v1/ingest` использует доменные ошибки; SPA 404 — JSON |
 | KI-068 | **Closed** | High | api, billing | **Закрыт в итерации 68:** `IdempotencyMiddleware` (Redis SET NX EX, TTL 24 ч, subject + SHA256 ключа), `Idempotent-Replayed: true`; SSE-маршруты исключены |
@@ -99,7 +99,7 @@
 | KI-075 | Open | Med | web, a11y | `react-chessboard` рендерит квадраты как `role="button"` без доступных имён (`aria-command-name`), поэтому a11y-скан исключает `.board-wrap`; нужен апгрейд библиотеки или кастомный рендер с `aria-label` |
 | KI-074 | **Closed** | Med | docs, web, ci | **Закрыт в итерации 70:** PROMPT_CURRENT/ARCHITECTURE/USER_GUIDE/README синхронизированы, coverage `web/src` **71.74%** (порог 60%), axe-скан `web/e2e/a11y.spec.ts`, `X-Request-Id` эхо на 429/503 в `TraceMiddleware`; CHANGELOG получает релизную секцию при выпуске |
 
-Всего: **79** (Open: 26, Closed: 53). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. **KI-057 и KI-062 закрыты в итерации 67 (T-139); KI-017 и KI-066…KI-070 — в итерации 68; KI-071…KI-073 — в итерации 69; открыты KI-063…KI-065 и KI-074.** KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
+Всего: **79** (Open: 23, Closed: 56). KI-062…KI-074 зарегистрированы по итогам аудита best practices 2026-11-29 (отчёт `docs/development/reports/v1.5.0/AUDIT-BEST-PRACTICES.md`), решение Владельца получено. **KI-057 и KI-062 закрыты в итерации 67 (T-139); KI-017 и KI-066…KI-070 — в итерации 68; KI-071…KI-073 — в итерации 69; KI-063…KI-065 закрыты в итерации 71 (SSRF/доверие заголовкам/prod-секреты).** KI-001…009 — итерация 1 (T-006); KI-010…012 — итерация **KI-034 закрыт — итерация 66 (T-032b):** `analysis_hash` главной линии и фактов входит в `prompt_hash`; для комментария целой партии семантический fallback отключён (только exact), добавлен флаг `use_cache` для обхода кэша.
 2 (T-007); KI-013, KI-014 — итерация 3 (T-008); KI-014 закрыт, KI-015…018 — итерация 4 (T-009); KI-018 закрыт, KI-019, KI-020 — итерация 5 (T-010/T-011); KI-020 закрыт, KI-021, KI-022 — итерация 6 (T-012/T-013); KI-022 закрыт, KI-023, KI-024 — итерация 7 (T-014/T-015); KI-025, KI-026 — итерация 9 (T-017); KI-027…029 — итерация 12 (T-021b/T-022); KI-008, KI-009, KI-024…028 закрыты, KI-030 — итерация 14 (T-023); KI-021 закрыт, KI-031, KI-032 — итерация 17 (T-029/T-031); KI-031/KI-032 закрыты, KI-033 — итерация 18 (T-033/T-035); KI-033 закрыт, KI-034 — итерация 19 (T-032); KI-035 — итерация 20 (T-036); KI-035 закрыт, KI-036…038 — итерация 24 (T-041); KI-030 (прогресс без обучения) и KI-039/KI-040 — итерация 25 (T-104/T-036b); KI-036, KI-037, KI-038, KI-039 закрыты, +KI-041…045 — итерация 26; **KI-043 и KI-045 закрыты, +KI-046…048 — итерация 27; KI-046, KI-047 и KI-051 закрыты, +KI-049, KI-050 — итерация 28; KI-048 закрыт (retention), +KI-052 — итерация 29; KI-050 закрыт, +KI-053 — итерация 31; KI-041 и KI-053 закрыты, +KI-054, KI-055 — итерация 32; KI-054 и KI-055 закрыты, +KI-056, KI-057 — итерация 33; +KI-058 — итерация 34 (T-106); KI-058 закрыт — итерация 35 (v1.0.0: PDF/чат/ошибки API на en); +KI-059 — итерация 40 (billing/Stripe live не проверен)**; **KI-030 закрыт — итерация 48 (LoRA 3B 2.87/10 и 7B 3.33/10 против zero-shot 4B 4.40/10; возврат к 4B, пересборка golden dataset с DeepSeek — T-104b); +KI-060 — итерация 48 (языковой дрейф LoRA 7B)**. **KI-060 частично исправлен — итерация 49 (CJK-детектор в `semantic.py`, retry/вырезание в сервисе, `build_gold_dataset_v2.py` с DeepSeek; полное закрытие — после переобучения 7B)**. **KI-061 восстановлен как Closed, KI-060 обновлён — итерация 52 (формат обучения = формат инференса; v3-PGN 3.67/10, CJK 0.00% (0/3); KI-061 закрыт, KI-060 остаётся Open)**. **Итерация 53: SSE-фильтр комментария (`CjkStreamBuffer`) — иероглифы не попадают в `delta`; KI-060 остаётся Open (chat-SSE, диапазон U+4E00–9FFF, v4 500+)**. **Итерация 57: тот же фильтр вынесен в общий `app/streaming.py` и подключён в chat-SSE (`app/chat/streaming.py`), legacy cache-hit очищается — стриминговый остаток KI-060 закрыт; KI-060 остаётся Open (переобучение 7B, диапазон U+4E00–9FFF, полный v4-eval 500+)**. **Итерация 65: KI-030 окончательно закрыт — v4 3B на 489 чистых записях дала 2.60/10 против 3.60/10 у 7B на шумных; для 7/10 нужны 7B+чистые данные и GPU 12+ ГБ VRAM.**
 
 ---
@@ -2126,44 +2126,56 @@ SPEC был обновлён вперёд реализации. Нарушени
 
 ---
 
-## KI-063 · Open · High · llm, security
+## KI-063 · Closed · High · llm, security
 
-**Симптом.** Единого `SafeHttpClient` нет: `app/llm/openai_client.py:391` и
-`app/rag/embedder.py:175` создают `httpx.AsyncClient` напрямую с URL из ENV.
+**Симптом.** Единого `SafeHttpClient` нет: `app/llm/openai_client.py` и
+`app/rag/embedder.py` создавали `httpx.AsyncClient` напрямую с URL из ENV.
 **Причина.** RULES §7.4 требует проверки всех DNS-адресов, защиты от DNS rebinding и
 ручной перепроверки редиректов; `DESIGN_ADMIN_AND_OPS.md:1138` заявляет allowlist
 провайдеров, но в коде его нет.
-**Обход / текущее поведение.** Исходящие запросы идут напрямую; риск SSRF при
-подмене конфигурационного URL (например, туннеля).
-**План закрытия.** Отдельная задача (предложить T-143): единый клиент с allowlist,
-резолвингом всех A/AAAA и проверкой редиректов; unit-тесты на rebinding.
+**Закрыт в итерации 71.** Добавлен `app/security/safe_http.py`:
+`SafeAsyncHTTPTransport` резолвит все A/AAAA, запрещает непубличные адреса и
+подключается к уже проверенному IP (DNS pinning), сохраняя исходные `Host` и SNI
+(сертификат TLS проверяется для настоящего имени). Локальные бэкенды разрешаются
+только через `OUTBOUND_ALLOWED_HOSTS` (по умолчанию loopback + docker-host).
+LLM и embeddings используют `create_safe_async_client` с `trust_env=False`, чтобы
+прокси из окружения не обошёл проверку. Тесты — `tests/unit/test_safe_http.py`.
+**Остаток.** `httpx` по умолчанию не следует редиректам; если их включат,
+каждый редирект проходит тот же транспорт и проверяется заново.
 
 ---
 
-## KI-064 · Open · High · api, audit, finops
+## KI-064 · Closed · High · api, audit, finops
 
-**Симптом.** `app/audit.py:202-223` и `app/api/ratelimit.py:159-168` берут первый
-`X-Forwarded-For` и `X-User-Id` безусловно; `app/finops.py:598-611` делает это только
+**Симптом.** `app/audit.py` и `app/api/ratelimit.py` брали первый
+`X-Forwarded-For` и `X-User-Id` безусловно; `app/finops.py` делает это только
 при `TRUST_FORWARDED_FOR=true`.
 **Причина.** Непоследовательная доверительная модель: клиент может подменить XFF и
 обойти rate limit, а `X-User-Id` — записать в аудит чужой actor (hash-chain при этом
 остаётся целой).
-**Обход / текущее поведение.** В dev-окружении заголовки принимаются «как есть»;
-в проде требуется известный reverse-proxy.
-**План закрытия.** Единый резолвер identity с `TRUST_FORWARDED_FOR`, usage только
-за доверенным прокси; убрать `X-User-Id` из недоверенного контекста.
+**Закрыт в итерации 71.** `RateLimitMiddleware` и `audit.client_ip` учитывают XFF
+только при `TRUST_FORWARDED_FOR=true`; prod-compose/настройки передают флаг в
+middleware. `X-User-Id` больше не читается: `get_current_user` кладёт проверенного
+пользователя в `request.state.user`, и аудит берёт `jwt:<id>` (admin — из
+`request.state.admin_user`), иначе `anonymous:<ip>`. Тесты —
+`tests/unit/test_request_identity.py`, `test_rate_limit.py`.
+**Остаток.** Для корректного IP за прокси оператор обязан явно включить
+`TRUST_FORWARDED_FOR` и ограничить доступ к приложению доверенным прокси.
 
 ---
 
-## KI-065 · Open · High · auth, deploy
+## KI-065 · Closed · High · auth, deploy
 
-**Симптом.** `AUTH_COOKIE_SECURE=false` (`app/config.py:41`) и не переопределён в
-`docker-compose.prod.yml`; `POSTGRES_PASSWORD` имеет dev-дефолт `chess_dev_password`
-(`:21,90`). Валидатор `config.py:65-104` проверяет только JWT/ADMIN/CORS.
+**Симптом.** `AUTH_COOKIE_SECURE=false` (`app/config.py`) и не переопределён в
+`docker-compose.prod.yml`; `POSTGRES_PASSWORD` имел dev-дефолт `chess_dev_password`.
 **Причина.** Нет fail-fast на dev-дефолты в проде; refresh-cookie может уйти без `Secure`.
-**Обход / текущее поведение.** Требуется ручная настройка `.env` на каждом деплое.
-**План закрытия.** Prod-валидатор: `APP_ENV=prod` требует `AUTH_COOKIE_SECURE=true`,
-уникальный `POSTGRES_PASSWORD`, `OTEL_ENABLED=true`; явно задать переменные в prod-compose.
+**Закрыт в итерации 71.** `_validate_security_defaults` для `APP_ENV=prod` требует
+`AUTH_COOKIE_SECURE=true` и `POSTGRES_PASSWORD` длиной ≥ 16 символов, отличный от
+dev-плейсхолдеров. Prod-compose задаёт `AUTH_COOKIE_SECURE: "true"` для app/worker/
+scheduler и требует пароль через `${POSTGRES_PASSWORD:?…}` (без дефолта). Тесты —
+`tests/unit/test_config_security.py`.
+**Остаток.** `OTEL_ENABLED` намеренно не форсируется: observability-стек опционален
+и не является security-контролем; эксплуатационный чек-лист — в README.
 
 ---
 
