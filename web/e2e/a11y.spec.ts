@@ -7,13 +7,13 @@ import { expect, mockApi, registerAndLogin, test } from "./fixtures";
  *
  * color-contrast отключён: тёмная палитра и скриншотные допуски дают
  * ложные срабатывания без визуального ревью; остальные правила проверяются.
+ *
+ * KI-075: доска теперь рендерится собственным компонентом с `aria-label`
+ * у каждой клетки, поэтому `.board-wrap` больше не исключается из скана.
  */
 function scan(page: Parameters<typeof AxeBuilder>[0]["page"]) {
   return new AxeBuilder({ page })
     .disableRules(["color-contrast"])
-    // KI-075: react-chessboard рендерит квадраты как role="button" без
-    // доступных имён; это внутренний код библиотеки, не наш DOM.
-    .exclude(".board-wrap")
     .analyze();
 }
 

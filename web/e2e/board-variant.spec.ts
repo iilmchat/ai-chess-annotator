@@ -26,7 +26,6 @@ async function squareCenter(
   square: string,
 ): Promise<{ x: number; y: number }> {
   const cell = page.locator(`[data-square="${square}"]`);
-  await cell.scrollIntoViewIfNeeded();
   const box = await cell.boundingBox();
   if (!box) {
     throw new Error(`клетка ${square} не найдена на доске`);
@@ -40,6 +39,10 @@ async function dragSquare(
   from: string,
   to: string,
 ): Promise<void> {
+  // Прокручиваем доску один раз до измерений: `scrollIntoViewIfNeeded`
+  // между замерами start/end сдвигает доску и координаты начала
+  // перетаскивания устаревают (вариант добавляет строку над доской).
+  await page.locator(`[data-square="${from}"]`).scrollIntoViewIfNeeded();
   const start = await squareCenter(page, from);
   const end = await squareCenter(page, to);
 
@@ -82,9 +85,10 @@ test("вариант на доске: перетаскивание фигуры,
   await expect(page.locator('[data-square="f3"] [data-piece="wN"]')).toHaveCount(1);
 
   // --- Нелегальный ход не создаёт вариант ---------------------------------
-  // Ладья a1 заперта пешкой a2: ход a1-a5 нелегален, onPieceDrop вернёт false,
-  // поэтому вариант не появляется, а фигура остаётся на a1.
-  await dragSquare(page, "a1", "a5");
+  // Ладья a1 заперта пешкой a2: ход a1-a3 нелегален, onPieceDrop вернёт
+  // false, поэтому вариант не появляется, а фигура остаётся на a1.
+  // Обе клетки рядом — перетаскивание не требует прокрутки через всю доску.
+  await dragSquare(page, "a1", "a3");
   await expect(page.getByTestId("variant-bar")).toHaveCount(0);
   await expect(page.locator('[data-square="a1"] [data-piece="wR"]')).toHaveCount(1);
 

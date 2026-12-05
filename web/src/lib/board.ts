@@ -1,21 +1,29 @@
-const PIECES: Record<string, string> = {
-  p: "♟",
-  n: "♞",
-  b: "♝",
-  r: "♜",
-  q: "♛",
-  k: "♚",
-  P: "♙",
-  N: "♘",
-  B: "♗",
-  R: "♖",
-  Q: "♕",
-  K: "♔",
+interface PieceMeta {
+  glyph: string;
+  /** Код фигуры react-chessboard: `wP`, `bN` и т.д. */
+  code: string;
+}
+
+const PIECES: Record<string, PieceMeta> = {
+  p: { glyph: "♟", code: "bP" },
+  n: { glyph: "♞", code: "bN" },
+  b: { glyph: "♝", code: "bB" },
+  r: { glyph: "♜", code: "bR" },
+  q: { glyph: "♛", code: "bQ" },
+  k: { glyph: "♚", code: "bK" },
+  P: { glyph: "♙", code: "wP" },
+  N: { glyph: "♘", code: "wN" },
+  B: { glyph: "♗", code: "wB" },
+  R: { glyph: "♖", code: "wR" },
+  Q: { glyph: "♕", code: "wQ" },
+  K: { glyph: "♔", code: "wK" },
 };
 
 export interface BoardCell {
   square: string;
   piece: string | null;
+  /** Код фигуры (`wP`…`bK`) или `null` для пустой клетки. */
+  code: string | null;
   light: boolean;
 }
 
@@ -41,7 +49,11 @@ export function parseFen(fen: string): BoardCell[][] {
         if (!piece) {
           throw new Error(`FEN: неизвестная фигура «${char}»`);
         }
-        cells.push({ ...makeCell(rowIndex, cells.length), piece });
+        cells.push({
+          ...makeCell(rowIndex, cells.length),
+          piece: piece.glyph,
+          code: piece.code,
+        });
       }
     }
     if (cells.length !== 8) {
@@ -63,6 +75,7 @@ function makeCell(rowIndex: number, columnIndex: number): BoardCell {
   return {
     square: `${FILES[columnIndex]}${8 - rowIndex}`,
     piece: null,
+    code: null,
     light: (rowIndex + columnIndex) % 2 === 0,
   };
 }
