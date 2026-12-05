@@ -36,7 +36,11 @@ class FakeRedis:
         return True
 
 
-def _make_app(limiter: RedisRateLimiter | None) -> Starlette:
+def _make_app(
+    limiter: RedisRateLimiter | None,
+    *,
+    trust_forwarded_for: bool = False,
+) -> Starlette:
     async def analyze_endpoint(_request: object) -> JSONResponse:
         return JSONResponse({"ok": True})
 
@@ -51,7 +55,9 @@ def _make_app(limiter: RedisRateLimiter | None) -> Starlette:
     )
     app.state.rate_limiter = limiter
     app.add_middleware(
-        RateLimitMiddleware, protected=[("POST", "/v1/analyze")]
+        RateLimitMiddleware,
+        protected=[("POST", "/v1/analyze")],
+        trust_forwarded_for=trust_forwarded_for,
     )
     return app
 
@@ -136,7 +142,7 @@ def test_middleware_fails_open_when_redis_is_down() -> None:
 
 def test_middleware_separates_clients_by_ip() -> None:
     limiter = RedisRateLimiter(FakeRedis(), limit=1, window_s=60)  # type: ignore[arg-type]
-    client = TestClient(_make_app(limiter))
+    client = TestClient(_make_app(limiter, trust_forwarded_for=True))
 
     first = client.post(
         "/v1/analyze", json={"pgn": "x"}, headers={"X-Forwarded-For": "10.0.0.1"}
@@ -157,3 +163,21 @@ def test_middleware_passes_through_without_limiter() -> None:
     client = TestClient(_make_app(None))
 
     assert client.post("/v1/analyze", json={"pgn": "x"}).status_code == 200
+
+
+def test_middleware_ignores_xff_by_default() -> None:
+    """KI-064: без TRUST_FORWARDED_FOR подмена XFF не создаёт новый ключ."""
+    redis = FakeRedis()
+    limiter = RedisRateLimiter(redis, limit=1, window_s=60)  # type: ignore[arg-type]
+    client = TestClient(_make_app(limiter))
+
+    first = client.post(
+        "/v1/analyze", json={"pgn": "x"}, headers={"X-Forwarded-For": "10.0.0.1"}
+    )
+    spoofed = client.post(
+        "/v1/analyze", json={"pgn": "x"}, headers={"X-Forwarded-For": "10.0.0.2"}
+    )
+
+    assert first.status_code == 200
+    assert spoofed.status_code == 429
+    assert all("10.0.0." not in key for key in redis.counters)

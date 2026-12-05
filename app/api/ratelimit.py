@@ -96,11 +96,14 @@ class RateLimitMiddleware:
         app: ASGIApp,
         *,
         protected: Iterable[tuple[str, str]],
+        trust_forwarded_for: bool = False,
     ) -> None:
         self.app = app
         self._protected = frozenset(
             (method.upper(), path) for method, path in protected
         )
+        # KI-064: XFF — клиентский заголовок; доверяем только за прокси.
+        self._trust_forwarded_for = trust_forwarded_for
 
     async def __call__(
         self, scope: Scope, receive: Receive, send: Send
@@ -120,7 +123,10 @@ class RateLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
-        key = f"ratelimit:{method}:{path}:{_client_ip(scope)}"
+        key = (
+            f"ratelimit:{method}:{path}:"
+            f"{_client_ip(scope, self._trust_forwarded_for)}"
+        )
         try:
             result = await limiter.hit(key)
         except Exception as exc:
@@ -129,7 +135,11 @@ class RateLimitMiddleware:
             return
 
         if not result.allowed:
-            logger.info("rate_limited", path=path, ip=_client_ip(scope))
+            logger.info(
+                "rate_limited",
+                path=path,
+                ip=_client_ip(scope, self._trust_forwarded_for),
+            )
             response = JSONResponse(
                 status_code=429,
                 content={
@@ -156,13 +166,14 @@ def _limiter_from_scope(scope: Scope) -> RedisRateLimiter | None:
     return limiter if isinstance(limiter, RedisRateLimiter) else None
 
 
-def _client_ip(scope: Scope) -> str:
-    """IP клиента: `X-Forwarded-For` (первый) либо адрес сокета."""
-    for name, value in scope.get("headers", []):
-        if name == b"x-forwarded-for":
-            forwarded = str(value.decode("latin-1")).split(",")[0].strip()
-            if forwarded:
-                return forwarded
+def _client_ip(scope: Scope, trust_forwarded_for: bool = False) -> str:
+    """IP клиента: XFF только при доверенном прокси, иначе адрес сокета."""
+    if trust_forwarded_for:
+        for name, value in scope.get("headers", []):
+            if name == b"x-forwarded-for":
+                forwarded = str(value.decode("latin-1")).split(",")[0].strip()
+                if forwarded:
+                    return forwarded
     client = scope.get("client")
     if client:
         return str(client[0])

@@ -107,6 +107,34 @@ class Settings(BaseSettings):
                 "ADMIN_API_KEY в production не должен быть dev-плейсхолдером; "
                 "задайте случайный токен или оставьте пустым"
             )
+
+        # KI-065: refresh-cookie без Secure уходит по HTTP — в prod это
+        # означает утечку токена в открытом виде. Не даём стартовать.
+        if not self.auth_cookie_secure:
+            raise ValueError(
+                "AUTH_COOKIE_SECURE должен быть true в production "
+                "(refresh-cookie передаётся только по HTTPS)"
+            )
+
+        # KI-065: compose исторически подставлял пароль БД из dev-дефолта.
+        # В prod требуем явный случайный пароль, иначе fail-fast на старте.
+        db_password = self.postgres_password.strip()
+        if (
+            len(db_password) < 16
+            or db_password.lower()
+            in {
+                "chess_dev_password",
+                "postgres",
+                "password",
+                "changeme",
+                "change-me",
+            }
+            or "change_me" in db_password.lower()
+        ):
+            raise ValueError(
+                "POSTGRES_PASSWORD в production должен быть случайной "
+                "строкой длиной ≥ 16 символов; dev-дефолт запрещён"
+            )
         return self
 
     @staticmethod
@@ -346,6 +374,12 @@ class Settings(BaseSettings):
     pro_ips: str = ""
     #: Доверять `X-Forwarded-For` (только за известным reverse-proxy).
     trust_forwarded_for: bool = False
+    #: KI-063: хосты, которым разрешены локальные/приватные адреса при
+    #: исходящих HTTP-запросах (SSRF-защита). Через запятую; по умолчанию —
+    #: документированные dev/prod-варианты LM Studio и SSH-туннеля.
+    outbound_allowed_hosts: str = (
+        "127.0.0.1,localhost,::1,172.17.0.1,host.docker.internal"
+    )
 
     # Billing / Stripe (T-083)
     #: Секретный ключ Stripe (`sk_test_…`/`sk_live_…`). Пусто — billing
@@ -450,6 +484,15 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def outbound_allowed_hosts_list(self) -> list[str]:
+        """KI-063: allowlist для `SafeAsyncHTTPTransport` (без пустых)."""
+        return [
+            host.strip()
+            for host in self.outbound_allowed_hosts.split(",")
+            if host.strip()
+        ]
 
 
 @lru_cache

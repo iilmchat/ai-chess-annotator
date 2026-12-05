@@ -13,12 +13,14 @@ services:
     env_file: .env
     environment:
       APP_ENV: prod
+      # KI-065: в prod refresh-cookie только по HTTPS (валидатор Settings).
+      AUTH_COOKIE_SECURE: "true"
       # Внутри compose-сети сервисы доступны по именам, а не по 127.0.0.1.
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB:-chessannotator}
       POSTGRES_USER: ${POSTGRES_USER:-chess}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chess_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set (see .env.example)}
       REDIS_URL: redis://redis:6379/0
       STOCKFISH_PATH: /usr/bin/stockfish
       # KI-053: общий каталог с воркером (файлы выгрузок).
@@ -69,11 +71,12 @@ services:
     env_file: .env
     environment:
       APP_ENV: prod
+      AUTH_COOKIE_SECURE: "true"
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB:-chessannotator}
       POSTGRES_USER: ${POSTGRES_USER:-chess}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chess_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set (see .env.example)}
       REDIS_URL: redis://redis:6379/0
       EXPORT_DIR: /app/data/exports
     volumes:
@@ -98,11 +101,12 @@ services:
     env_file: .env
     environment:
       APP_ENV: prod
+      AUTH_COOKIE_SECURE: "true"
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB:-chessannotator}
       POSTGRES_USER: ${POSTGRES_USER:-chess}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chess_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set (see .env.example)}
       REDIS_URL: redis://redis:6379/0
       EXPORT_DIR: /app/data/exports
       TZ: UTC
@@ -118,7 +122,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-chessannotator}
       POSTGRES_USER: ${POSTGRES_USER:-chess}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chess_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set (see .env.example)}
     ports:
       # Только loopback: БД не доступна из внешней сети.
       - "127.0.0.1:${PROD_POSTGRES_PORT:-5434}:5432"
@@ -149,3 +153,4 @@ volumes:
   prod_pg_data:
   prod_redis_data:
   prod_export_data:
+

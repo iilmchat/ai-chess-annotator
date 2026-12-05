@@ -13,6 +13,8 @@ from pydantic import ValidationError
 from app.config import Settings
 
 _GOOD_SECRET = "a" * 64
+#: KI-065: prod-пароль БД должен быть длинным и не dev-дефолтом.
+_GOOD_DB_PASSWORD = "prod-db-password-4f9c2a7e"
 
 
 def _settings(**overrides: object) -> Settings:
@@ -20,6 +22,8 @@ def _settings(**overrides: object) -> Settings:
         "_env_file": None,
         "cors_origins": "https://chess.example.com",
         "admin_api_key": "prod-admin-token",
+        "postgres_password": _GOOD_DB_PASSWORD,
+        "auth_cookie_secure": True,
     }
     values.update(overrides)
     return Settings(**values)  # type: ignore[arg-type]
@@ -73,6 +77,35 @@ def test_prod_rejects_dev_admin_key() -> None:
             app_env="prod",
             jwt_secret=_GOOD_SECRET,
             admin_api_key="dev-admin-token",
+        )
+
+
+def test_prod_rejects_insecure_auth_cookie() -> None:
+    """KI-065: refresh-cookie без Secure в prod — утечка токена по HTTP."""
+    with pytest.raises(ValidationError, match="AUTH_COOKIE_SECURE"):
+        _settings(
+            app_env="prod",
+            jwt_secret=_GOOD_SECRET,
+            auth_cookie_secure=False,
+        )
+
+
+def test_prod_rejects_dev_postgres_password() -> None:
+    """KI-065: compose-дефолт не должен доживать до production."""
+    with pytest.raises(ValidationError, match="POSTGRES_PASSWORD"):
+        _settings(
+            app_env="prod",
+            jwt_secret=_GOOD_SECRET,
+            postgres_password="chess_dev_password",
+        )
+
+
+def test_prod_rejects_short_postgres_password() -> None:
+    with pytest.raises(ValidationError, match="POSTGRES_PASSWORD"):
+        _settings(
+            app_env="prod",
+            jwt_secret=_GOOD_SECRET,
+            postgres_password="short",
         )
 
 

@@ -36,6 +36,7 @@ from app.llm.base import BaseLLMClient, LLMResult, LLMUsage
 from app.llm.calls import CallStatus, record_llm_call
 from app.llm.tokens import estimate_tokens
 from app.observability import get_tracer
+from app.security.safe_http import create_safe_async_client
 
 __all__ = ["OpenAICompatibleClient"]
 
@@ -390,7 +391,11 @@ class OpenAICompatibleClient(BaseLLMClient):
 
     def _http_client(self) -> httpx.AsyncClient:
         if self._client is None:
-            self._client = httpx.AsyncClient(timeout=httpx.Timeout(self.timeout_s))
+            # KI-063: исходящие запросы — только через SSRF-защищённый
+            # транспорт (проверка DNS + pinning).
+            self._client = create_safe_async_client(
+                timeout=httpx.Timeout(self.timeout_s)
+            )
             self._owns_client = True
         return self._client
 

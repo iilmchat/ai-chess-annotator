@@ -25,6 +25,7 @@ import structlog
 
 from app.config import Settings, get_settings
 from app.errors import EmbeddingError
+from app.security.safe_http import create_safe_async_client
 
 __all__ = [
     "BATCH_SIZE",
@@ -183,7 +184,8 @@ class LMStudioEmbedder:
                     self.endpoint, json=payload, headers=headers
                 )
             else:
-                async with httpx.AsyncClient(
+                # KI-063: тот же SSRF-защищённый транспорт, что у LLM.
+                async with create_safe_async_client(
                     timeout=httpx.Timeout(self._timeout_s)
                 ) as client:
                     response = await client.post(

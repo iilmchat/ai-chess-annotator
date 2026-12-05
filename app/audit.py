@@ -199,25 +199,43 @@ async def verify_audit_chain(session: AsyncSession) -> AuditVerification:
     )
 
 
+def _trust_forwarded_for(request: Request) -> bool:
+    """KI-064: XFF учитывается только при явно доверенном reverse-proxy."""
+    settings = getattr(request.app.state, "settings", None)
+    return bool(getattr(settings, "trust_forwarded_for", False))
+
+
 def client_ip(request: Request) -> str:
-    """IP клиента: первый `X-Forwarded-For` либо адрес сокета."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
+    """IP клиента: доверенный `X-Forwarded-For` либо адрес сокета.
+
+    KI-064: заголовок подделывается клиентом, поэтому по умолчанию
+    игнорируется; включается только ``TRUST_FORWARDED_FOR=true`` за
+    известным reverse-proxy.
+    """
+    if _trust_forwarded_for(request):
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            first = forwarded.split(",")[0].strip()
+            if first:
+                return first
     if request.client:
         return request.client.host
     return "unknown"
 
 
 def actor_from_request(request: Request) -> str:
-    """Актор для аудита: admin-сессия, X-User-Id или anonymous+IP."""
+    """Актор для аудита: admin-сессия, JWT-пользователь или anonymous+IP.
+
+    KI-064: `X-User-Id` из заголовка больше не доверяется — идентичность
+    берётся только из проверенной сессии (`request.state.admin_user`) или
+    из JWT-пользователя, которого dependency кладёт в `request.state.user`.
+    """
     user = getattr(request.state, "admin_user", None)
     username = getattr(user, "username", None)
     if username:
         return f"admin:{username}"
-    user_id = request.headers.get("x-user-id")
-    if user_id:
-        return f"user:{user_id.strip()[:128]}"
+    jwt_user = getattr(request.state, "user", None)
+    user_id = getattr(jwt_user, "id", None)
+    if user_id is not None:
+        return f"jwt:{user_id}"
     return f"anonymous:{client_ip(request)}"

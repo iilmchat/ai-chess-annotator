@@ -276,6 +276,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ("GET", f"{cfg.api_prefix}/users/me/export"),
             ("GET", f"{cfg.api_prefix}/users/me/export/download"),
         ],
+        # KI-064: XFF учитывается только за доверенным reverse-proxy.
+        trust_forwarded_for=cfg.trust_forwarded_for,
     )
     app.add_middleware(
         TokenBudgetMiddleware,

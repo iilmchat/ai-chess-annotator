@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,6 +41,7 @@ async def _load_user(
 
 
 async def get_current_user(
+    request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(_bearer)
     ],
@@ -49,16 +50,22 @@ async def get_current_user(
 ) -> User:
     """Обязательная авторизация: валидный access-token активного пользователя.
 
+    KI-064: проверенная идентичность кладётся в ``request.state.user`` —
+    аудит берёт актора оттуда, а не из подделываемого заголовка.
+
     Raises:
         AuthError: заголовка нет, токен битый/просрочен/не того типа или
             пользователь отключён (→ HTTP 401).
     """
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise AuthError("Требуется авторизация: заголовок Authorization: Bearer")
-    return await _load_user(credentials.credentials, session, settings)
+    user = await _load_user(credentials.credentials, session, settings)
+    request.state.user = user
+    return user
 
 
 async def get_current_user_optional(
+    request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(_bearer)
     ],
@@ -73,9 +80,11 @@ async def get_current_user_optional(
     if credentials is None or credentials.scheme.lower() != "bearer":
         return None
     try:
-        return await _load_user(credentials.credentials, session, settings)
+        user = await _load_user(credentials.credentials, session, settings)
     except AuthError:
         return None
+    request.state.user = user
+    return user
 
 
 async def require_admin(
