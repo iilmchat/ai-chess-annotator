@@ -19,6 +19,7 @@ import shutil
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -29,6 +30,7 @@ from sqlalchemy.pool import NullPool
 from app.config import get_settings
 from app.db.models import Game, Motif, Move
 from app.main import create_app
+from tests.integration.game_refs import game_id_by_ref
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 EXAMPLE_PGN = (FIXTURES / "example.pgn").read_text(encoding="utf-8")
@@ -142,7 +144,7 @@ def test_analyze_example_pgn_meets_sla_and_persists(client: TestClient) -> None:
     body = response.json()
 
     assert body["status"] == "completed"
-    assert body["analysis_id"].isdigit()
+    assert UUID(body["analysis_id"])
     assert body["initial_fen"].startswith("rnbqkbnr/pppppppp")
     assert body["moves_analyzed"] == 53
     assert body["meta"] == {
@@ -169,7 +171,7 @@ def test_analyze_example_pgn_meets_sla_and_persists(client: TestClient) -> None:
         assert recommended["san"]
         assert recommended["uci"]
 
-    game_id = int(body["analysis_id"])
+    game_id = game_id_by_ref(body["analysis_id"])
     try:
         game, moves = asyncio.run(_read_game(game_id))
 

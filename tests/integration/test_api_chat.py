@@ -24,6 +24,7 @@ from app.errors import LLMValidationError, NotFoundError
 from app.ingestion import parse_pgn
 from app.llm.base import BaseLLMClient, LLMResult, LLMUsage
 from app.main import create_app
+from tests.integration.game_refs import game_id_by_ref
 
 CHAT_PGN = (
     '[Event "Test"]\n'
@@ -624,7 +625,7 @@ def test_live_chat_names_through_api() -> None:
             "/v1/analyze", json={"pgn": CHAT_PGN, "level": "beginner"}
         )
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/chat",

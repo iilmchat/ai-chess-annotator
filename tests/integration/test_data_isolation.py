@@ -34,6 +34,7 @@ from app.config import Settings, get_settings
 from app.db.models import AdminRole, Commentary, Edit, Game, Level, Move, User
 from app.ingestion import parse_pgn
 from app.main import create_app
+from tests.integration.game_refs import game_id_by_ref, game_public_id
 
 #: Короткая легальная партия: 4 полухода — минимум работы Stockfish.
 SHORT_PGN = (
@@ -226,7 +227,7 @@ def test_analyze_with_token_persists_owner(env: IsolationEnv) -> None:
     )
 
     assert response.status_code == 200, response.text
-    game_id = int(response.json()["analysis_id"])
+    game_id = game_id_by_ref(response.json()["analysis_id"])
     owner = asyncio.run(_game_owner(game_id))
     assert owner == env.user_a, "games.user_id должен быть владельцем-вызывающим"
 
@@ -256,15 +257,18 @@ def test_list_games_is_isolated_per_owner(env: IsolationEnv) -> None:
     ids_admin = {row["id"] for row in list_admin.json()}
 
     # Ровно свои партии: ни чужих, ни legacy-записей без владельца.
+    public_a = game_public_id(env.game_a)
+    public_b = game_public_id(env.game_b)
+    legacy_public = game_public_id(env.legacy_game)
     assert ids_a == asyncio.run(_game_ids(env.user_a))
     assert ids_b == asyncio.run(_game_ids(env.user_b))
-    assert env.game_a in ids_a and env.game_b not in ids_a
-    assert env.game_b in ids_b and env.game_a not in ids_b
-    assert env.legacy_game not in ids_a
-    assert env.legacy_game not in ids_b
+    assert public_a in ids_a and public_b not in ids_a
+    assert public_b in ids_b and public_a not in ids_b
+    assert legacy_public not in ids_a
+    assert legacy_public not in ids_b
 
     # Администратор видит все партии, включая legacy.
-    assert {env.game_a, env.game_b, env.legacy_game} <= ids_admin
+    assert {public_a, public_b, legacy_public} <= ids_admin
 
 
 def test_list_games_requires_token(env: IsolationEnv) -> None:
@@ -295,7 +299,7 @@ def test_admin_can_get_foreign_game(env: IsolationEnv) -> None:
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["analysis_id"] == str(env.game_b)
+    assert body["analysis_id"] == game_public_id(env.game_b)
     assert body["moves_analyzed"] == 4
 
 
@@ -475,14 +479,14 @@ async def _game_owner(game_id: int) -> int | None:
         await engine.dispose()
 
 
-async def _game_ids(user_id: int) -> set[int]:
+async def _game_ids(user_id: int) -> set[str]:
     engine = _engine()
     try:
         async with engine.connect() as connection:
             rows = await connection.execute(
-                select(Game.id).where(Game.user_id == user_id)
+                select(Game.public_id).where(Game.user_id == user_id)
             )
-            return {int(row[0]) for row in rows}
+            return {str(row[0]) for row in rows}
     finally:
         await engine.dispose()
 

@@ -26,7 +26,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from app.audit import actor_from_request, append_audit, hash_text
-from app.auth.access import get_accessible_commentary, get_accessible_game
+from app.auth.access import (
+    get_accessible_commentary,
+    get_accessible_game,
+    normalize_game_ref,
+)
 from app.auth.deps import get_current_user, get_current_verified_user
 from app.commentary import RagContextBuilder, edit_commentary, generate_commentary
 from app.commentary.streaming import stream_commentary
@@ -66,7 +70,9 @@ MAX_COMMENTARY_CHARS = 20_000
 class CommentaryRequest(BaseModel):
     """Тело запроса `/v1/commentary`."""
 
-    analysis_id: int = Field(gt=0, description="ID партии из /v1/analyze")
+    analysis_id: int | str = Field(
+        description="Публичный UUID партии из /v1/analyze (или legacy id)"
+    )
     level: LevelName = Field(default="club", description="beginner | club | gm")
     style: str | None = Field(
         default=None,
@@ -87,6 +93,11 @@ class CommentaryRequest(BaseModel):
             "для отладки и eval"
         ),
     )
+
+    @field_validator("analysis_id")
+    @classmethod
+    def _validate_analysis_id(cls, value: int | str) -> int | str:
+        return normalize_game_ref(value)
 
 
 class CommentaryResponse(BaseModel):
@@ -149,7 +160,7 @@ async def create_commentary(
         LLMTimeoutError: провайдер не ответил (→ 504).
         LLMValidationError: нелегальные ходы даже после retry (→ 502).
     """
-    await get_accessible_game(session, payload.analysis_id, user)
+    game = await get_accessible_game(session, payload.analysis_id, user)
     language = _request_language(payload, request)
     cfg = getattr(request.app.state, "settings", None) or get_settings()
     # T-018: gm использует полный retrieval; club — только при включённом
@@ -162,12 +173,12 @@ async def create_commentary(
     with llm_call_context(
         operation="commentary",
         actor_id=user.id,
-        game_id=payload.analysis_id,
+        game_id=game.id,
         prompt_slug=payload.level,
     ):
         result = await generate_commentary(
             session,
-            payload.analysis_id,
+            game.id,
             payload.level,
             payload.style,
             language=language,
@@ -177,7 +188,7 @@ async def create_commentary(
         )
 
     row = Commentary(
-        game_id=payload.analysis_id,
+        game_id=game.id,
         user_id=user.id,
         level=Level(payload.level),
         text=result.text,
@@ -216,7 +227,7 @@ async def create_commentary_stream(
     итоговый текст; при нелегальных ходах запись не создаётся. Доступ к
     партии проверяется до запуска стрима (и до LLM) — KI-035.
     """
-    await get_accessible_game(session, payload.analysis_id, user)
+    game = await get_accessible_game(session, payload.analysis_id, user)
     language = _request_language(payload, request)
     cfg = getattr(request.app.state, "settings", None) or get_settings()
     use_rag = payload.level == "gm" or (
@@ -228,7 +239,7 @@ async def create_commentary_stream(
         stream_in_call_context(
             stream_commentary(
                 session,
-                payload.analysis_id,
+                game.id,
                 payload.level,
                 payload.style,
                 language=language,
@@ -239,7 +250,7 @@ async def create_commentary_stream(
             ),
             operation="commentary",
             actor_id=user.id,
-            game_id=payload.analysis_id,
+            game_id=game.id,
             prompt_slug=payload.level,
         )
     )

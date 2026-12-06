@@ -110,7 +110,7 @@ class AnalyzedMove(BaseModel):
 class AnalyzeResponse(BaseModel):
     """Ответ `/v1/analyze`."""
 
-    analysis_id: str = Field(description="ID сохранённой партии (games.id)")
+    analysis_id: str = Field(description="Публичный UUID сохранённой партии")
     status: Literal["completed"] = "completed"
     meta: AnalyzeMeta
     initial_fen: str = Field(description="Стартовая позиция партии (FEN)")
@@ -221,14 +221,14 @@ async def _persist(
     level: str,
     elapsed_ms: int,
     user_id: int,
-) -> int:
+) -> str:
     """Сохранить партию и оценки ходов одной транзакцией.
 
     Args:
         user_id: владелец партии (`games.user_id`) — вызывающий пользователь.
 
     Returns:
-        `games.id` сохранённой партии.
+        Публичный UUID сохранённой партии (`games.public_id`).
     """
     game = Game(
         user_id=user_id,
@@ -282,7 +282,7 @@ async def _persist(
         session.add_all(motif_rows)
 
     await session.commit()
-    return game.id
+    return str(game.public_id)
 
 
 def _db_eval(analysis: MoveAnalysis) -> tuple[int | None, int | None]:

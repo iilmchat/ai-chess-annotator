@@ -58,6 +58,12 @@
 
 ### Changed
 
+- **KI-016:** партии получили публичный `games.public_id` (UUID).
+  `/v1/analyze` возвращает его в `analysis_id`, `GET /v1/games` — в `id`,
+  `GET /v1/games/{id}` принимает UUID или legacy числовой id.
+  `POST /v1/commentary` / `/v1/chat` (и SSE-варианты) принимают
+  `analysis_id` как UUID-строку или число; фронтенд передаёт строку без
+  преобразования в `Number`. Внутренний `games.id` остаётся для связей.
 - **KI-010:** тесты приведены к структуре `RULES.md` §4.3: healthcheck —
   в `tests/integration/`, метаданные схемы — в `tests/unit/`, ORM на живой
   БД — в `tests/integration/`; плоских `tests/test_*.py` больше нет.

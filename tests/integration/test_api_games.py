@@ -18,6 +18,7 @@ from app.config import get_settings
 from app.db.models import Commentary, Game, Level, Move
 from app.ingestion import parse_pgn
 from app.main import create_app
+from tests.integration.game_refs import game_id_by_ref
 
 SHORT_PGN = (
     '[Event "Saved"]\n[White "White"]\n[Black "Black"]\n[Result "1/2-1/2"]\n\n'
@@ -105,14 +106,15 @@ def test_get_game_returns_saved_analysis_and_commentaries() -> None:
             "/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"}
         )
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        public_id = analyze.json()["analysis_id"]
+        analysis_id = game_id_by_ref(public_id)
         try:
             asyncio.run(_seed_commentary(analysis_id))
-            response = client.get(f"/v1/games/{analysis_id}")
+            response = client.get(f"/v1/games/{public_id}")
 
             assert response.status_code == 200, response.text
             body = response.json()
-            assert body["analysis_id"] == str(analysis_id)
+            assert body["analysis_id"] == public_id
             assert body["status"] == "completed"
             assert body["analysis_level"] == "club"
             assert body["moves_analyzed"] == 4
@@ -136,13 +138,14 @@ def test_list_games_contains_saved_game() -> None:
             "/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"}
         )
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        public_id = analyze.json()["analysis_id"]
+        analysis_id = game_id_by_ref(public_id)
         try:
             response = client.get("/v1/games", params={"limit": 50})
 
             assert response.status_code == 200, response.text
             item = next(
-                row for row in response.json() if row["id"] == analysis_id
+                row for row in response.json() if row["id"] == public_id
             )
             assert item["white"] == "White"
             assert item["black"] == "Black"
@@ -203,9 +206,10 @@ def test_get_game_moves_match_analyze_deeply() -> None:
         )
         assert analyze.status_code == 200, analyze.text
         analyzed = analyze.json()
-        game_id = int(analyzed["analysis_id"])
+        public_id = analyzed["analysis_id"]
+        game_id = game_id_by_ref(public_id)
         try:
-            response = client.get(f"/v1/games/{game_id}")
+            response = client.get(f"/v1/games/{public_id}")
             assert response.status_code == 200, response.text
             restored = response.json()
 

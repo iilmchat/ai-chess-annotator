@@ -4705,6 +4705,54 @@ v4 — LoRA/PEFT на **489 чистых записях DeepSeek**, экспор
   (ECO book), KI-016, KI-042, KI-052, KI-056, KI-059; реестр —
   11 Open / 68 Closed.
 
+---
+
+## Итерация 79 — публичный UUID партии (KI-016)
+
+**Дата:** 2026-12-06
+**Статус:** ✅ завершена; версия не поднималась (изменения в `Unreleased`).
+**Ветка:** продолжение `main` после итерации 78 (`aae0845`).
+
+### Что сделано
+
+- [x] **KI-016:** миграция `b7c8d9e0f1a2` — `games.public_id UUID NOT NULL
+  DEFAULT gen_random_uuid()` + UNIQUE; модель `Game.public_id`.
+- [x] `/v1/analyze` отдаёт `analysis_id` = публичный UUID; `GET /v1/games`
+  — `id` = UUID; `GET /v1/games/{id}` принимает UUID или legacy число.
+- [x] `analysis_id` в `/v1/commentary`, `/v1/chat` и SSE — `int | str`;
+  `normalize_game_ref` валидирует, `get_accessible_game` резолвит UUID в
+  `Game`, сервисы получают внутренний `game.id`.
+- [x] Фронтенд: `analysis_id` уходит строкой (без `Number()`), история
+  открывает `/analysis/<uuid>`, схемы/типы обновлены.
+- [x] Тесты: общий хелпер `tests/integration/game_refs.py`
+  (`game_id_by_ref`/`game_public_id`), обновлены API/SSE/isolation/usage
+  тесты; web-схемы и e2e-фикстуры — строковые id.
+
+### Что не сделано и почему
+
+- Legacy числовой id остаётся принимаемым для старых ссылок/клиентов;
+  удалять его сразу — ломать обратную совместимость без срока deprecation.
+- Публичный UUID не подписан и не «неперебираем» криптографически, но
+  исключает последовательный перебор; этого достаточно для KI-016.
+- Живой VPS-деплой не проверялся — T-123/KI-076 остаётся внешним блокером.
+
+### Метрики
+
+- **Backend:** 1577 passed, 17 skipped, 0 xfailed (полный прогон;
+  первый прогон дал 2 флейка benchmark/prune под нагрузкой, повтор —
+  зелёный).
+- Миграции: **16 ревизий**, head `b7c8d9e0f1a2`; `alembic check` — без
+  новых операций.
+- Frontend: **260 passed**, `typecheck` ✓; mocked e2e — **72 passed,
+  2 skipped** (chromium + mobile).
+- `ruff` изменённых файлов — 0; `mypy app` — 0 (strict, 101 файл).
+
+### Что дальше
+
+- KI-076 — после доступа к VPS; T-104b — добучение v4-7B.
+- Остаются KI-004, KI-005, KI-011, KI-042, KI-052, KI-056, KI-059;
+  реестр — 10 Open / 69 Closed.
+
 
 
 

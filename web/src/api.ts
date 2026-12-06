@@ -570,7 +570,7 @@ export function generateCommentary(
   return requestJson("/v1/commentary", commentaryResponseSchema, {
     method: "POST",
     body: JSON.stringify({
-      analysis_id: Number(analysisId),
+      analysis_id: analysisId,
       level,
       language: requestLanguage(language),
     }),
@@ -670,7 +670,7 @@ export function askChat(
     body: JSON.stringify(
       chatBody(
         {
-          analysis_id: Number(analysisId),
+          analysis_id: analysisId,
           level,
           message,
           history,
@@ -711,7 +711,7 @@ export async function streamCommentary(
   return streamRequest(
     "/v1/commentary/stream",
     {
-      analysis_id: Number(analysisId),
+      analysis_id: analysisId,
       level,
       language: requestLanguage(language),
     },
@@ -732,7 +732,7 @@ export async function streamChat(
     "/v1/chat/stream",
     chatBody(
       {
-        analysis_id: Number(analysisId),
+        analysis_id: analysisId,
         level,
         message,
         history,

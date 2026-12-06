@@ -33,7 +33,7 @@ const UNVERIFIED_USER: AuthUser = {
 
 const GAMES: GameListItem[] = [
   {
-    id: 1,
+    id: "1",
     white: "Карпов",
     black: "Каспаров",
     event: "Матч",
@@ -41,7 +41,7 @@ const GAMES: GameListItem[] = [
     created_at: "2026-01-02T10:00:00Z",
   },
   {
-    id: 2,
+    id: "2",
     white: null,
     black: null,
     event: null,

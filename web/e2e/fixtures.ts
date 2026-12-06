@@ -23,7 +23,7 @@ export const PASSWORD = "E2ePassword123";
 /** id из мока POST /v1/analyze — по нему проверяем URL /analysis/:id. */
 export const MOCK_ANALYSIS_ID = "42";
 /** id партии из мока GET /v1/games. */
-export const MOCK_HISTORY_GAME_ID = 77;
+export const MOCK_HISTORY_GAME_ID = "77";
 /** edit_id из мока PATCH /v1/commentaries/:id. */
 export const MOCK_EDIT_ID = 55;
 /** commentary_id из SSE-события done. */

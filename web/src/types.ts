@@ -118,7 +118,7 @@ export interface GameCommentary {
 }
 
 export interface GameListItem {
-  id: number;
+  id: string;
   white: string | null;
   black: string | null;
   event: string | null;

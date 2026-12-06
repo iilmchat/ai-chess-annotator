@@ -77,7 +77,7 @@ describe("schemas: valid payloads", () => {
     expect(
       gameListSchema.parse([
         {
-          id: 1,
+          id: "1",
           white: null,
           black: null,
           event: null,

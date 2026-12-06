@@ -28,6 +28,7 @@ from app.errors import LLMValidationError, NotFoundError
 from app.ingestion import parse_pgn
 from app.llm.base import BaseLLMClient, LLMResult, LLMUsage
 from app.main import create_app
+from tests.integration.game_refs import game_id_by_ref
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 EXAMPLE_PGN = (FIXTURES / "example.pgn").read_text(encoding="utf-8")
@@ -322,7 +323,7 @@ def test_live_club_commentary_persisted_and_validated() -> None:
             "/v1/analyze", json={"pgn": EXAMPLE_PGN, "level": "club"}
         )
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
 
         started = time.perf_counter()
         try:

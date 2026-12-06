@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from app.audit import record_injection_attempt
-from app.auth.access import get_accessible_game
+from app.auth.access import get_accessible_game, normalize_game_ref
 from app.auth.deps import get_current_user
 from app.chat import answer_question
 from app.chat.streaming import stream_chat
@@ -48,7 +48,9 @@ class ChatHistoryItem(BaseModel):
 class ChatRequest(BaseModel):
     """Тело запроса `/v1/chat`."""
 
-    analysis_id: int = Field(gt=0, description="ID партии из /v1/analyze")
+    analysis_id: int | str = Field(
+        description="Публичный UUID партии из /v1/analyze (или legacy id)"
+    )
     level: LevelName = Field(default="club", description="beginner | club | gm")
     message: str = Field(
         min_length=1,
@@ -83,6 +85,11 @@ class ChatRequest(BaseModel):
         ),
     )
 
+    @field_validator("analysis_id")
+    @classmethod
+    def _validate_analysis_id(cls, value: int | str) -> int | str:
+        return normalize_game_ref(value)
+
     @field_validator("message")
     @classmethod
     def _strip_message(cls, value: str) -> str:
@@ -116,7 +123,7 @@ async def chat_stream(
     """
     question = await _guard_message(request, payload.message)
     history = await _history(request, payload)
-    await get_accessible_game(session, payload.analysis_id, user)
+    game = await get_accessible_game(session, payload.analysis_id, user)
     language = _request_language(payload, request)
     # T-030: генератор исполняется после возврата ответа — контекст LLM
     # выставляется обёрткой вокруг итерации стрима.
@@ -124,7 +131,7 @@ async def chat_stream(
         stream_in_call_context(
             stream_chat(
                 session,
-                payload.analysis_id,
+                game.id,
                 payload.level,
                 question,
                 history=history,
@@ -135,7 +142,7 @@ async def chat_stream(
             ),
             operation="chat",
             actor_id=user.id,
-            game_id=payload.analysis_id,
+            game_id=game.id,
             prompt_slug=payload.level,
         )
     )
@@ -162,18 +169,18 @@ async def chat(
     """
     question = await _guard_message(request, payload.message)
     history = await _history(request, payload)
-    await get_accessible_game(session, payload.analysis_id, user)
+    game = await get_accessible_game(session, payload.analysis_id, user)
     language = _request_language(payload, request)
     # T-030: метрики вызова LLM в llm_calls (операция + владелец + партия).
     with llm_call_context(
         operation="chat",
         actor_id=user.id,
-        game_id=payload.analysis_id,
+        game_id=game.id,
         prompt_slug=payload.level,
     ):
         result = await answer_question(
             session,
-            payload.analysis_id,
+            game.id,
             payload.level,
             question,
             history=history,

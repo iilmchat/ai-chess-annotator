@@ -125,7 +125,7 @@ export const analyzeResponseSchema = z.looseObject({
 });
 
 export const gameListItemSchema = z.looseObject({
-  id: z.number().int(),
+  id: z.string().min(1),
   white: z.string().nullable(),
   black: z.string().nullable(),
   event: z.string().nullable(),

@@ -1,6 +1,6 @@
 # PROMPT_CURRENT — актуальные системные инструкции
 
-> **Версия:** 2.4 · **Синхронизировано:** 2026-12-06 (итерация 78, триаж low-KI)
+> **Версия:** 2.4 · **Синхронизировано:** 2026-12-06 (итерация 79, публичный UUID партии)
 > **Источник:** `docs/development/PROMPT_FOR_DSH.md` (копия 1:1, ниже — без
 > изменений) + метрики и правила текущей итерации.
 >
@@ -13,15 +13,15 @@
 
 | Показатель | Значение | Проверка |
 | :--- | :--- | :--- |
-| Итерация | 78 — триаж low-KI (KI-001/002/003/006: порты, won't fix, установщик) |
-| Backend-тесты | 1577 passed + 17 skipped + 0 xfailed (локально, итерация 77; в 78 код не менялся) | `pytest -q` |
+| Итерация | 79 — публичный UUID партии (KI-016: `games.public_id`, legacy id принимается) |
+| Backend-тесты | 1577 passed + 17 skipped + 0 xfailed (локально, итерация 79) | `pytest -q` |
 | Frontend-тесты | 260 passed (33 файла; unit + component + pages; jsdom) | `pnpm --dir web test` |
 | `ruff check .` | 0 ошибок | CI job `backend` |
 | `mypy app` | 0 ошибок (strict), 101 файл | CI job `backend` |
-| Миграции | 15 ревизий, head `f2b3c4d5e6a7`, 16 таблиц | `alembic current`, `alembic check` |
+| Миграции | 16 ревизий, head `b7c8d9e0f1a2`, 16 таблиц | `alembic current`, `alembic check` |
 | Frontend build | `pnpm --dir web build` — ✓; coverage `web/src` 72.86% (порог 60%) | `pnpm --dir web build`, `test:coverage` |
 | Healthcheck | `/v1/live` (200), `/v1/ready` (200/503); prod healthcheck → `/ready` | `GET /v1/live`, `/v1/ready` |
-| Открытых KI | 79 всего: 11 Open, 68 Closed (KI-076, KI-060, KI-004/005/011/016/042/052/056/059) | `docs/KNOWN_ISSUES.md` |
+| Открытых KI | 79 всего: 10 Open, 69 Closed (KI-076, KI-060, KI-004/005/011/042/052/056/059) | `docs/KNOWN_ISSUES.md` |
 
 ---
 

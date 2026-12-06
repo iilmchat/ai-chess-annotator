@@ -56,7 +56,7 @@ class GameDetailResponse(AnalyzeResponse):
 class GameListItem(BaseModel):
     """Краткая строка истории партий."""
 
-    id: int
+    id: str
     white: str | None
     black: str | None
     event: str | None
@@ -89,7 +89,7 @@ async def list_games(
             pass
         items.append(
             GameListItem(
-                id=game.id,
+                id=str(game.public_id),
                 white=white,
                 black=black,
                 event=event,
@@ -102,14 +102,17 @@ async def list_games(
 
 @router.get("/games/{game_id}", response_model=GameDetailResponse)
 async def get_game(
-    game_id: Annotated[int, Path(gt=0, description="ID партии из /v1/analyze")],
+    game_id: Annotated[
+        str, Path(min_length=1, description="Публичный UUID партии")
+    ],
     session: Annotated[AsyncSession, Depends(get_session)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> GameDetailResponse:
     """Вернуть сохранённый анализ партии.
 
     Доступ проверяется по владельцу (`games.user_id`); чужая партия
-    неотличима от несуществующей (KI-035).
+    неотличима от несуществующей (KI-035). Принимается публичный UUID или
+    legacy числовой id.
 
     Raises:
         NotFoundError: партия не найдена, чужая или для неё нет анализа (→ 404).
@@ -133,7 +136,7 @@ async def get_game(
     ).all()
 
     return GameDetailResponse(
-        analysis_id=str(game.id),
+        analysis_id=str(game.public_id),
         status="completed",
         meta=AnalyzeMeta(
             white=parsed.metadata.white,

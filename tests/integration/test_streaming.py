@@ -27,6 +27,7 @@ from app.errors import LLMNotConfiguredError
 from app.i18n import ERROR_MESSAGES
 from app.llm.base import BaseLLMClient, LLMResult, LLMUsage
 from app.main import create_app
+from tests.integration.game_refs import game_id_by_ref
 
 #: Независимая от продакшен-детектора проверка: в тесте нельзя полагаться
 #: на ту же реализацию, которую защищаем (KI-060, итерация 53).
@@ -147,7 +148,7 @@ def test_commentary_stream_sends_deltas_done_and_persists(
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/commentary/stream",
@@ -183,7 +184,7 @@ def test_commentary_stream_returns_error_for_illegal_move(
     )
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/commentary/stream",
@@ -209,7 +210,7 @@ def test_commentary_stream_filters_cjk_from_deltas(
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/commentary/stream",
@@ -247,7 +248,7 @@ def test_commentary_stream_all_cjk_returns_error_without_saving(
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/commentary/stream",
@@ -288,7 +289,7 @@ def test_commentary_stream_sanitizes_dirty_cache_hit(
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/commentary/stream",
@@ -330,7 +331,7 @@ def test_commentary_stream_rejected_cache_falls_back_to_llm(
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/commentary/stream",
@@ -357,7 +358,7 @@ def test_chat_stream_sends_done(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.chat.streaming.get_llm_client", lambda level, cfg: fake)
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/chat/stream",
@@ -384,7 +385,7 @@ def test_chat_stream_english_language(
     monkeypatch.setattr("app.chat.streaming.get_llm_client", lambda level, cfg: fake)
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/chat/stream",
@@ -416,7 +417,7 @@ def test_chat_stream_error_detail_localized_to_english(
     monkeypatch.setattr("app.chat.streaming.get_llm_client", _raise)
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/chat/stream",
@@ -448,7 +449,7 @@ def test_chat_stream_filters_cjk_from_deltas(
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/chat/stream",
@@ -483,7 +484,7 @@ def test_chat_stream_all_cjk_returns_error_without_saving(
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/chat/stream",
@@ -526,7 +527,7 @@ def test_chat_stream_sanitizes_dirty_cache_hit(
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/chat/stream",
@@ -566,7 +567,7 @@ def test_chat_stream_rejected_cache_falls_back_to_llm(
     with _client() as client:
         analyze = client.post("/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"})
         assert analyze.status_code == 200, analyze.text
-        analysis_id = int(analyze.json()["analysis_id"])
+        analysis_id = game_id_by_ref(analyze.json()["analysis_id"])
         try:
             response = client.post(
                 "/v1/chat/stream",

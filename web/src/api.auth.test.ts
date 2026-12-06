@@ -387,7 +387,7 @@ describe("api: Bearer из памяти и cookie-запросы", () => {
 
     const { init } = callAt(fetchMock, 0);
     expect(JSON.parse(String(init.body))).toMatchObject({
-      analysis_id: 42,
+      analysis_id: "42",
       level: "club",
       language: "en",
     });
@@ -412,7 +412,7 @@ describe("api: Bearer из памяти и cookie-запросы", () => {
     const { url, init } = callAt(fetchMock, 0);
     expect(url).toBe("/v1/commentary");
     expect(JSON.parse(String(init.body))).toEqual({
-      analysis_id: 42,
+      analysis_id: "42",
       level: "gm",
       language: "ru",
     });
@@ -441,7 +441,7 @@ describe("api: Bearer из памяти и cookie-запросы", () => {
     const { url, init } = callAt(fetchMock, 0);
     expect(url).toBe("/v1/chat/stream");
     expect(JSON.parse(String(init.body))).toMatchObject({
-      analysis_id: 42,
+      analysis_id: "42",
       level: "club",
       message: "Who played white?",
       language: "en",

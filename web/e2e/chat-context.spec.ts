@@ -84,7 +84,7 @@ test("чат получает выбранный полуход как конт�
   await page.getByRole("button", { name: "Спросить" }).click();
   const chatRequest = await chatRequestPromise;
   expect(chatRequest.postDataJSON()).toMatchObject({
-    analysis_id: 42,
+    analysis_id: "42",
     message: "Почему это плохо?",
     selected_ply: 2,
   });

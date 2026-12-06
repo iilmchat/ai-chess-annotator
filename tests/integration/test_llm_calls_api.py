@@ -35,6 +35,7 @@ from app.llm import OpenAICompatibleClient
 from app.llm.calls import wait_for_pending_llm_calls
 from app.llm.warmup import warmup_local_llm
 from app.main import create_app
+from tests.integration.game_refs import game_id_by_ref
 
 SHORT_PGN = (
     '[Event "LLMOps"]\n[White "White"]\n[Black "Black"]\n[Result "1/2-1/2"]\n\n'
@@ -162,7 +163,7 @@ def _analyze(client: TestClient) -> int:
         "/v1/analyze", json={"pgn": SHORT_PGN, "level": "club"}
     )
     assert response.status_code == 200, response.text
-    return int(response.json()["analysis_id"])
+    return game_id_by_ref(response.json()["analysis_id"])
 
 
 def _test_user_id(client: TestClient) -> int:

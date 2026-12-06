@@ -199,9 +199,16 @@ class Game(Base):
     __table_args__ = (
         # История «мои партии»: фильтр по владельцу + сортировка по дате.
         Index("ix_games_user_id_created", "user_id", "created_at"),
+        UniqueConstraint("public_id", name="uq_games_public_id"),
     )
 
     id: Mapped[int] = _pk()
+    #: KI-016: публичный идентификатор для API/URL вместо перебираемого id.
+    public_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        nullable=False,
+        server_default=sql_text("gen_random_uuid()"),
+    )
     user_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

@@ -136,13 +136,14 @@ POST /v1/analyze
        → без запуска поиска; промах → Stockfish → best-effort store
   → detect_motifs + classify_move + choose_recommended_move
   → INSERT games/moves/motifs
-  → JSON: analysis_id, initial_fen, moves[] с fen/оценкой/мотивами
+  → JSON: analysis_id (публичный UUID games.public_id), initial_fen,
+    moves[] с fen/оценкой/мотивами
 ```
 
 ### 3.2. Комментарий
 
 ```text
-POST /v1/commentary {analysis_id, level, style?, language?}
+POST /v1/commentary {analysis_id (UUID), level, style?, language?}
   → language = request → Accept-Language → DEFAULT_LANGUAGE (T-106)
   → load_game + load_analyses (moves/motifs/multipv)
   → build_fact_package (метаданные, ходы, ключевые моменты)
@@ -158,7 +159,7 @@ POST /v1/commentary {analysis_id, level, style?, language?}
 ### 3.3. Чат
 
 ```text
-POST /v1/chat {analysis_id, question, history?, language?}
+POST /v1/chat {analysis_id (UUID), question, history?, language?}
   → language = request → Accept-Language → DEFAULT_LANGUAGE (итерация 35)
   → те же load_game/load_analyses + build_fact_package
   → CHAT_SYSTEM_PROMPT (ru | en — app/prompts/chat_en.txt) + <вопрос>
