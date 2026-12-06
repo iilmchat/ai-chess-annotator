@@ -63,6 +63,10 @@
   БД — в `tests/integration/`; плоских `tests/test_*.py` больше нет.
 - **KI-007:** таблица стека в README сверена с `web/package.json`
   (React 19, Vite 6, Vitest 2, `react-chessboard` 5.12.1).
+- **KI-001/002/003/006:** реестр актуализирован: порты Redis/API
+  настраиваются (`REDIS_PORT`, `--port`, `VITE_API_PROXY`), удаление
+  расширения `vector` — осознанный won't fix, установщик Stockfish
+  (`scripts/install_stockfish.py`) и его документация уже в репозитории.
 
 ## [1.6.0] - 2026-11-29
 
