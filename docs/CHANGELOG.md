@@ -50,6 +50,11 @@
   нераспознанном токене movetext-а: перед `python-chess` проверяется
   покрытие токенами `MOVETEXT_REGEX` + номерами ходов/суффиксами шаха;
   неизвестный токен → `InvalidPgnError`.
+- **KI-015:** rate limit считает запрос и ставит TTL одним Lua-скриптом
+  (гонка `INCR`/`EXPIRE` устранена, ключ без TTL «лечится»);
+  `Retry-After` отражает фактический остаток окна. Новый флаг
+  `RATE_LIMIT_FAIL_CLOSED` включает 503 `rate_limit_unavailable` вместо
+  fail-open.
 
 ### Changed
 

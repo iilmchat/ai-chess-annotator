@@ -16,30 +16,33 @@ from app.api.ratelimit import RateLimitMiddleware, RedisRateLimiter
 
 
 class FakeRedis:
-    """Минимальный INCR/EXPIRE с флагом «сломаться»."""
+    """Минимальный Lua-скрипт лимитера с флагом «сломаться»."""
 
     def __init__(self, *, fail: bool = False) -> None:
         self.counters: dict[str, int] = {}
-        self.expires: dict[str, int] = {}
-        self.incr_calls = 0
+        self.ttls: dict[str, int] = {}
+        self.eval_calls = 0
         self.fail = fail
 
-    async def incr(self, key: str) -> int:
-        self.incr_calls += 1
+    async def eval(
+        self, _script: str, _numkeys: int, key: str, window: int
+    ) -> list[int]:
+        self.eval_calls += 1
         if self.fail:
             raise ConnectionError("redis недоступен")
         self.counters[key] = self.counters.get(key, 0) + 1
-        return self.counters[key]
-
-    async def expire(self, key: str, seconds: int) -> bool:
-        self.expires[key] = seconds
-        return True
+        ttl = self.ttls.get(key, -1)
+        if ttl < 0:
+            ttl = int(window)
+            self.ttls[key] = ttl
+        return [self.counters[key], ttl]
 
 
 def _make_app(
     limiter: RedisRateLimiter | None,
     *,
     trust_forwarded_for: bool = False,
+    fail_closed: bool = False,
 ) -> Starlette:
     async def analyze_endpoint(_request: object) -> JSONResponse:
         return JSONResponse({"ok": True})
@@ -58,6 +61,7 @@ def _make_app(
         RateLimitMiddleware,
         protected=[("POST", "/v1/analyze")],
         trust_forwarded_for=trust_forwarded_for,
+        fail_closed=fail_closed,
     )
     return app
 
@@ -79,18 +83,43 @@ async def test_limiter_counts_and_blocks_after_limit() -> None:
     assert second.remaining == 0
     assert third.allowed is False
     assert third.reset_after_s == 60
-    assert redis.expires["k"] == 60
+    assert redis.ttls["k"] == 60
 
 
-async def test_limiter_sets_expire_only_on_first_hit() -> None:
+async def test_limiter_hit_is_a_single_atomic_call() -> None:
+    """KI-015: INCR и TTL ставятся одним EVAL, отдельного EXPIRE нет."""
     redis = FakeRedis()
     limiter = RedisRateLimiter(redis, limit=5, window_s=30)  # type: ignore[arg-type]
 
     await limiter.hit("k")
-    redis.expires.clear()
     await limiter.hit("k")
 
-    assert redis.expires == {}
+    assert redis.eval_calls == 2
+    assert redis.ttls["k"] == 30
+
+
+async def test_limiter_repairs_key_without_ttl() -> None:
+    """Ключ, оставшийся без TTL после старого сбоя, получает окно заново."""
+    redis = FakeRedis()
+    redis.counters["k"] = 7
+    redis.ttls["k"] = -1
+    limiter = RedisRateLimiter(redis, limit=7, window_s=60)  # type: ignore[arg-type]
+
+    result = await limiter.hit("k")
+
+    assert result.allowed is False
+    assert result.reset_after_s == 60
+    assert redis.ttls["k"] == 60
+
+
+async def test_limiter_reports_remaining_ttl() -> None:
+    redis = FakeRedis()
+    redis.ttls["k"] = 42
+    limiter = RedisRateLimiter(redis, limit=10, window_s=60)  # type: ignore[arg-type]
+
+    result = await limiter.hit("k")
+
+    assert result.reset_after_s == 42
 
 
 def test_limiter_validates_arguments() -> None:
@@ -129,7 +158,7 @@ def test_middleware_ignores_unprotected_paths() -> None:
     for _ in range(5):
         assert client.get("/v1/health").status_code == 200
 
-    assert redis.incr_calls == 0
+    assert redis.eval_calls == 0
 
 
 def test_middleware_fails_open_when_redis_is_down() -> None:
@@ -138,6 +167,18 @@ def test_middleware_fails_open_when_redis_is_down() -> None:
 
     for _ in range(3):
         assert client.post("/v1/analyze", json={"pgn": "x"}).status_code == 200
+
+
+def test_middleware_fails_closed_when_configured() -> None:
+    """KI-015: с RATE_LIMIT_FAIL_CLOSED=true недоступный Redis даёт 503."""
+    limiter = RedisRateLimiter(FakeRedis(fail=True), limit=1, window_s=60)  # type: ignore[arg-type]
+    client = TestClient(_make_app(limiter, fail_closed=True))
+
+    response = client.post("/v1/analyze", json={"pgn": "x"})
+
+    assert response.status_code == 503
+    assert response.json()["code"] == "rate_limit_unavailable"
+    assert response.headers["Retry-After"] == "5"
 
 
 def test_middleware_separates_clients_by_ip() -> None:

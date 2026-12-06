@@ -278,6 +278,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ],
         # KI-064: XFF учитывается только за доверенным reverse-proxy.
         trust_forwarded_for=cfg.trust_forwarded_for,
+        # KI-015: политика при недоступном Redis.
+        fail_closed=cfg.rate_limit_fail_closed,
     )
     app.add_middleware(
         TokenBudgetMiddleware,

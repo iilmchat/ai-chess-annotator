@@ -242,6 +242,9 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_requests: int = 10
     rate_limit_window_s: int = 60
+    #: KI-015: при недоступном Redis пропускать запросы (False, по
+    #: умолчанию) или отвечать 503 `rate_limit_unavailable` (True).
+    rate_limit_fail_closed: bool = False
 
     # Admin API (T-031): защита /v1/ingest общим токеном до появления JWT.
     admin_api_key: str | None = None

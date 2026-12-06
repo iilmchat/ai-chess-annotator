@@ -3,28 +3,35 @@
 Простая фиксированная «минута» на ключ (IP + метод + путь):
 
 ```
-current = INCR key
-if current == 1: EXPIRE key <window>
+current, ttl = EVAL hit.lua 1 key <window>
 allowed = current <= limit
 ```
 
+`INCR` и установка TTL выполняются одним Lua-скриптом (KI-015): процесс не
+может умереть между `INCR` и `EXPIRE`, оставив ключ без TTL навсегда.
+Скрипт также «лечит» уже существующий ключ без TTL (`TTL < 0`), поэтому
+после сбоя старой версии счётчик не блокирует клиента бесконечно.
+
 Почему не `slowapi`: одна зависимость вместо целого фреймворка, поведение
-прозрачно (два Redis-вызова), лимит и окно — из настроек.
+прозрачно (один Redis-вызов), лимит и окно — из настроек.
 
 Почему middleware, а не dependency: лимит должен считать **все** запросы к
 защищённому пути, включая те, что упадут на валидации тела (иначе Flood
 невалидным JSON бесплатен). Healthcheck не защищается — мониторинг не
 должен упираться в лимит.
 
-Если Redis недоступен, запросы **пропускаются** (fail-open): доступность
-анализа важнее защиты от флуда, а факт деградации виден в healthcheck и
-логах (KI-015).
+Если Redis недоступен, по умолчанию запросы **пропускаются** (fail-open):
+доступность анализа важнее защиты от флуда, а факт деградации виден в
+healthcheck и логах. Для сценариев с SLA-требованием к защите есть
+`RATE_LIMIT_FAIL_CLOSED=true`: тогда лимитер отвечает 503
+`rate_limit_unavailable`, а не пропускает запрос.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any, cast
 
 import redis.asyncio as aioredis
 import structlog
@@ -34,6 +41,18 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 __all__ = ["RateLimitMiddleware", "RateLimitResult", "RedisRateLimiter"]
 
 logger = structlog.get_logger(__name__)
+
+#: Атомарный INCR + TTL (KI-015). `TTL < 0` — ключ без срока (старый сбой
+#: между INCR и EXPIRE): ставим окно заново, чтобы клиент не завис навсегда.
+_HIT_SCRIPT = """
+local current = redis.call("INCR", KEYS[1])
+local ttl = redis.call("TTL", KEYS[1])
+if ttl < 0 then
+  redis.call("EXPIRE", KEYS[1], ARGV[1])
+  ttl = tonumber(ARGV[1])
+end
+return {current, ttl}
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,18 +92,26 @@ class RedisRateLimiter:
 
         Raises:
             Exception: любая ошибка Redis (middleware трактует её как
-                fail-open).
+                fail-open либо 503 при `RATE_LIMIT_FAIL_CLOSED=true`).
         """
-        current = int(await self._client.incr(key))
-        if current == 1:
-            # Окно ставится только на первом запросе; если процесс умрёт
-            # между INCR и EXPIRE, ключ останется без TTL (см. KI-015).
-            await self._client.expire(key, self._window_s)
+        # redis-py типизирует `eval` как `Awaitable[str]`, хотя Lua-скрипт
+        # возвращает массив; типы upstream неточные, поэтому сужаем вручную.
+        raw: list[int] = await cast(
+            Any,
+            self._client.eval(_HIT_SCRIPT, 1, key, str(self._window_s)),
+        )
+        current = int(raw[0])
+        ttl = int(raw[1])
+        if ttl < 0:
+            # Скрипт уже поставил TTL; сюда можно попасть только при
+            # нестандартном Redis-совместимом ответе — не отдаём клиенту
+            # отрицательный Retry-After.
+            ttl = self._window_s
         return RateLimitResult(
             allowed=current <= self._limit,
             limit=self._limit,
             remaining=max(0, self._limit - current),
-            reset_after_s=self._window_s,
+            reset_after_s=max(1, ttl),
         )
 
 
@@ -97,6 +124,7 @@ class RateLimitMiddleware:
         *,
         protected: Iterable[tuple[str, str]],
         trust_forwarded_for: bool = False,
+        fail_closed: bool = False,
     ) -> None:
         self.app = app
         self._protected = frozenset(
@@ -104,6 +132,9 @@ class RateLimitMiddleware:
         )
         # KI-064: XFF — клиентский заголовок; доверяем только за прокси.
         self._trust_forwarded_for = trust_forwarded_for
+        # KI-015: при недоступном Redis по умолчанию fail-open; флаг
+        # включает fail-closed (503) для SLA-сценариев.
+        self._fail_closed = fail_closed
 
     async def __call__(
         self, scope: Scope, receive: Receive, send: Send
@@ -131,7 +162,18 @@ class RateLimitMiddleware:
             result = await limiter.hit(key)
         except Exception as exc:
             logger.warning("rate_limit_unavailable", error=str(exc), path=path)
-            await self.app(scope, receive, send)
+            if not self._fail_closed:
+                await self.app(scope, receive, send)
+                return
+            response = JSONResponse(
+                status_code=503,
+                content={
+                    "detail": "Rate limiting is temporarily unavailable",
+                    "code": "rate_limit_unavailable",
+                },
+                headers={"Retry-After": "5"},
+            )
+            await response(scope, receive, send)
             return
 
         if not result.allowed:
